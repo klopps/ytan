@@ -1379,6 +1379,7 @@
     "weather.marker.title": "Weather location",
     "weather.context_menu.item": "Weather data for this location",
     "weather.context_menu.windy_item": "Open on Windy",
+    "map.context_menu.eniro_item": "Show on eniro.se",
     "weather.current_location.unsupported": "Your browser doesn't support geolocation.",
     "weather.current_location.failed": "Could not determine your current location.",
     "weather.timeline.title": "Weather",

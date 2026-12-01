@@ -149,21 +149,52 @@ test.describe('Context menus', () => {
     await page.mouse.click(mapBox.x + mapBox.width / 2, mapBox.y + mapBox.height / 2, { button: 'right' });
     await expect(page.locator('.contextMenuItem').first()).toBeVisible({ timeout: 10_000 });
 
-    // weather data, wind, rain radar, Windy, Windy's radar, create POI, etmal reach (the AR view comes last, on touch devices only)
-    const expected = [
+    // weather data, wind, rain radar, Windy, Windy's radar, eniro.se, create POI, etmal reach (the AR view comes last, on touch devices only)
+    const registered = await page.evaluate(() => mapContextMenuItems.map((i) => i.labelKey).filter((k) => k !== 'ar.context_menu'));
+    expect(registered).toEqual([
       'weather.context_menu.item',
       'wind.context_menu.toggle_item',
       'radar.context_menu.toggle_item',
       'weather.context_menu.windy_item',
       'radar.context_menu.open_windy_radar_item',
+      'map.context_menu.eniro_item',
       'poi.context_menu.create_item',
       'etmal.context_menu',
-    ];
-    const registered = await page.evaluate(() => mapContextMenuItems.map((i) => i.labelKey).filter((k) => k !== 'ar.context_menu'));
-    expect(registered).toEqual(expected);
-    // and the menu shows them in that order
+    ]);
+    // and the menu shows them in that order - without eniro.se, the Atlantic is outside its maps
+    const expected = registered.filter((k) => k !== 'map.context_menu.eniro_item');
     const shown = await page.locator('.contextMenuItem').allInnerTexts();
     const labels = await page.evaluate((keys) => keys.map((k) => t(k)), expected);
     expect(shown.slice(0, expected.length).map((s) => s.replace(/^\S+\s*/, '').trim())).toEqual(labels.map((s) => s.trim()));
+  });
+
+  test('inside eniro.se\'s maps the menu offers the point on eniro.se, in hybrid mode', async ({ loggedInPage: page }) => {
+    await page.waitForFunction(() => typeof mapInitialized !== 'undefined' && mapInitialized === true, null, { timeout: 20_000 });
+    // open water in the Stockholm archipelago, used by no other spec
+    await settleMapAt(page, 59.30, 18.70, 12);
+
+    const mapBox = await page.locator('#map').boundingBox();
+    await page.mouse.click(mapBox.x + mapBox.width / 2, mapBox.y + mapBox.height / 2, { button: 'right' });
+    await expect(page.locator('.contextMenuItem').first()).toBeVisible({ timeout: 10_000 });
+
+    const [windyRadar, eniro] = await page.evaluate(() => [t('radar.context_menu.open_windy_radar_item'), t('map.context_menu.eniro_item')]);
+    const shown = (await page.locator('.contextMenuItem').allInnerTexts()).map((s) => s.replace(/^\S+\s*/, '').trim());
+    expect(shown.indexOf(eniro)).toBe(shown.indexOf(windyRadar.trim()) + 1);
+
+    // window.open() is answered with a popup; the URL is checked, eniro.se itself is never loaded
+    await page.context().route('https://www.eniro.se/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<html></html>' }));
+    const [popup] = await Promise.all([
+      page.context().waitForEvent('page'),
+      page.locator('.contextMenuItem', { hasText: eniro }).click(),
+    ]);
+    await popup.waitForURL(/eniro\.se/);
+    const url = new URL(popup.url());
+    expect(url.origin + url.pathname).toBe('https://www.eniro.se/kartor');
+    expect(url.searchParams.get('l')).toBe('hybrid');
+    expect(url.searchParams.get('z')).toBe('12');
+    const [lat, lng] = url.searchParams.get('c').split(',').map(Number);
+    expect(lat).toBeCloseTo(59.30, 2);
+    expect(lng).toBeCloseTo(18.70, 2);
+    await popup.close();
   });
 });

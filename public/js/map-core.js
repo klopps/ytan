@@ -253,18 +253,24 @@ let overlayProjection; // OverlayView set in initMap(), exposes getProjection() 
  * meant to grow over time, per the same "just push into a shared array"
  * extensibility already used for longPressCandidates above.
  */
-let mapContextMenuItems = []; // { icon, labelKey, handler(latLng), order }
+let mapContextMenuItems = []; // { icon, labelKey, handler(latLng), order, visible(latLng) or null }
 let mapContextMenuLatLng = null; // the location the currently-open menu was opened for, read by invokeMapContextMenuItem()
 
 /**
  * The menu's order is fixed by these numbers, not by which file happens to register first (the
  * init calls in initMap() used to decide it): weather data, wind, rain radar, Windy, Windy's radar,
- * create POI, the etmal reach lines, then the AR view. A new item picks its place here.
+ * eniro.se (only where Eniro has maps), create POI, the etmal reach lines, then the AR view. A new
+ * item picks its place here.
  */
-const MAP_CONTEXT_MENU_ORDER = { weather: 10, wind: 20, radar: 30, windy: 40, windyRadar: 50, createPoi: 60, etmal: 65, ar: 70 };
+const MAP_CONTEXT_MENU_ORDER = { weather: 10, wind: 20, radar: 30, windy: 40, windyRadar: 50, eniro: 55, createPoi: 60, etmal: 65, ar: 70 };
 
-function registerMapContextMenuItem(iconName, labelKey, handler, order) {
-    mapContextMenuItems.push({ icon: iconName, labelKey: labelKey, handler: handler, order: order === undefined ? 1000 : order });
+/**
+ * visible(latLng) (optional): the item is only shown when it returns true for the clicked point
+ * (e.g. eniro.se only inside its coverage) - registered either way, so the order stays fixed.
+ */
+function registerMapContextMenuItem(iconName, labelKey, handler, order, visible) {
+    mapContextMenuItems.push({ icon: iconName, labelKey: labelKey, handler: handler, order: order === undefined ? 1000 : order,
+        visible: typeof visible === 'function' ? visible : null });
     // a stable sort (ES2019): items with the same number keep the order they were registered in
     mapContextMenuItems.sort(function (a, b) { return a.order - b.order; });
 }
@@ -277,17 +283,21 @@ function invokeMapContextMenuItem(index) {
 }
 
 function showMapContextMenu(latLng) {
-    if (mapContextMenuItems.length === 0) {
-        return;
-    }
     mapContextMenuLatLng = latLng;
 
     var content = '';
     for (let i = 0; i < mapContextMenuItems.length; i++) {
-        content += '<div class="contextMenuItem" data-on-click="invokeMapContextMenuItem(' + i + ');"><i class="material-icons-round">' + mapContextMenuItems[i].icon + '</i>' + t(mapContextMenuItems[i].labelKey) + '</div>';
+        // i stays the index in the whole array: invokeMapContextMenuItem(i) looks it up there
+        if (mapContextMenuItems[i].visible && !mapContextMenuItems[i].visible(latLng)) {
+            continue;
+        }
+        content +='<div class="contextMenuItem" data-on-click="invokeMapContextMenuItem(' + i + ');"><i class="material-icons-round">' + mapContextMenuItems[i].icon + '</i>' + t(mapContextMenuItems[i].labelKey) + '</div>';
     }
     // No extra "Cancel" row here - the InfoWindow's own native close button
     // (top-right "x", not something this app draws itself) already closes it.
+    if (content === '') {
+        return;
+    }
 
     contextMenu.setPosition(latLng);
     contextMenu.setContent(content);

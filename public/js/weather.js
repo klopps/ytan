@@ -98,6 +98,7 @@ function initWeatherWidget() {
     registerMapContextMenuItem('cloud', 'weather.context_menu.item', openWeatherTimelineForLocation, MAP_CONTEXT_MENU_ORDER.weather);
     registerMapContextMenuItem('open_in_new', 'weather.context_menu.windy_item', openWindyForLocation, MAP_CONTEXT_MENU_ORDER.windy);
     registerMapContextMenuItem('radar', 'radar.context_menu.open_windy_radar_item', openWindyRadarForLocation, MAP_CONTEXT_MENU_ORDER.windyRadar);
+    registerMapContextMenuItem('open_in_new', 'map.context_menu.eniro_item', openEniroForLocation, MAP_CONTEXT_MENU_ORDER.eniro, eniroCovers);
 }
 
 /**
@@ -154,6 +155,38 @@ function openWindyRadarForLocation(latLng) {
     const lng = latLng.lng().toFixed(4);
     const zoom = Math.round(map.getZoom());
     window.open('https://www.windy.com/?radar,' + lat + ',' + lng + ',' + zoom, '_blank', 'noopener');
+}
+
+/**
+ * Where eniro.se/kartor has maps (the user's choice 2026-12-01: Sweden, Norway, Denmark incl.
+ * Bornholm, Finland incl. Åland), as a rough polygon [lat, lng] with a strip of sea along the
+ * coasts. It keeps Germany (Sylt, Fehmarn, Rügen), the Baltic states and Russia out and follows
+ * the Finnish and Norwegian borders with Russia; Svalbard, Iceland and the Faroes are left out.
+ */
+const ENIRO_COVERAGE = [
+    [57.9, 7.6], [56.0, 7.6], [55.06, 7.8], [55.06, 8.55], [54.88, 8.65], [54.82, 9.4], [54.85, 9.95],
+    [54.6, 10.4], [54.6, 10.9], [54.52, 11.6], [54.5, 12.2], [54.8, 13.4], [54.85, 14.4], [54.9, 15.6],
+    [55.6, 16.5], [57.5, 19.5], [58.3, 20.0], [59.3, 20.6], [59.68, 22.8], [59.8, 24.2], [59.85, 25.2],
+    [60.1, 26.5], [60.3, 27.2], [60.5, 27.75], [61.1, 28.7], [61.7, 29.6], [62.6, 31.2], [63.8, 30.3],
+    [64.9, 29.6], [65.9, 29.9], [66.8, 29.0], [67.6, 29.8], [68.6, 28.4], [69.0, 28.8], [69.4, 29.2],
+    [69.7, 30.6], [69.85, 30.9], [70.6, 31.5], [71.4, 28.0], [71.4, 24.5], [70.6, 18.0], [69.0, 13.5],
+    [67.3, 11.2], [64.0, 7.5], [62.4, 4.4], [61.0, 4.2], [59.5, 4.6], [58.2, 5.3], [57.8, 7.0],
+];
+let eniroCoveragePolygon = null; // built on first use, never put on the map
+
+function eniroCovers(latLng) {
+    if (!eniroCoveragePolygon) {
+        eniroCoveragePolygon = new google.maps.Polygon({ paths: ENIRO_COVERAGE.map(function (p) { return { lat: p[0], lng: p[1] }; }) });
+    }
+    return google.maps.geometry.poly.containsLocation(latLng, eniroCoveragePolygon);
+}
+
+/** The clicked point on eniro.se's map in hybrid mode (aerial photo + labels), at the map's current zoom. */
+function openEniroForLocation(latLng) {
+    const lat = latLng.lat().toFixed(6);
+    const lng = latLng.lng().toFixed(6);
+    const zoom = Math.round(map.getZoom());
+    window.open('https://www.eniro.se/kartor?c=' + lat + ',' + lng + '&l=hybrid&z=' + zoom, '_blank', 'noopener');
 }
 
 // Kept so the strip can be redrawn (formatWindSpeed()/windSpeedColor()

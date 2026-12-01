@@ -1379,6 +1379,7 @@
     "weather.marker.title": "Wetterstandort",
     "weather.context_menu.item": "Wetterdaten für diesen Ort",
     "weather.context_menu.windy_item": "Auf Windy öffnen",
+    "map.context_menu.eniro_item": "Auf eniro.se anzeigen",
     "weather.current_location.unsupported": "Ihr Browser unterstützt keine Standortbestimmung.",
     "weather.current_location.failed": "Ihr aktueller Standort konnte nicht ermittelt werden.",
     "weather.timeline.title": "Wetter",
