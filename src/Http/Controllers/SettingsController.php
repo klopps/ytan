@@ -108,6 +108,25 @@ final class SettingsController extends BaseController
         return $this->json($response, ['data' => ['etmal_km' => $km]]);
     }
 
+    /**
+     * Body {rules: {max_slope_pct, reed_laser_m, window_m, ...}} (keys: LandingRules::RANGES) or {reset: true}
+     * - the landing rules (LandingRules); answers the stored (clamped) values.
+     */
+    public function updateLandingRules(Request $request, Response $response): Response
+    {
+        $this->requireAdmin($request);
+        $body = $this->jsonBody($request);
+        if (!empty($body['reset'])) {
+            $this->settings->setLandingRules(null);
+        } elseif (is_array($body['rules'] ?? null)) {
+            $this->settings->setLandingRules($body['rules']);
+        } else {
+            throw new ValidationException('rules must be an object.');
+        }
+
+        return $this->json($response, ['data' => $this->settings->landingRules()]);
+    }
+
     /** Body {shore_m} - see SettingsRepository::autorouteShoreMeters(). */
     public function updateAutoroute(Request $request, Response $response): Response
     {

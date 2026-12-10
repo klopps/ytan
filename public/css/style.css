@@ -1173,6 +1173,14 @@ img.wsi {
   color: var(--color-text);
 }
 
+/* showTextDialog(): running text, left-aligned, resizable in height only */
+.confirm-dialog-textarea {
+  text-align: left;
+  font-family: var(--font-body);
+  resize: vertical;
+  min-height: 72px;
+}
+
 /* The button Enter would press: always ringed in a dialog - :focus, not :focus-visible, since the
    dialogs set the focus by script and browsers show no ring for that after a tap/click
    (confirm-dialog.js, offline-sync.js's conflict dialog). */
@@ -4645,6 +4653,35 @@ p.LighthouseCharacteristic {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Landing examples tool (landing-example.js): the code "++"/"+-"/"--" in
+   place of an icon in its point menu, and the status text in its toolbar. */
+.contextMenuItem .landing-ex-code {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  font-family: var(--font-condensed);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--color-text-faint);
+  flex-shrink: 0;
+}
+
+/* the profile's switch row among the submenu rows: same weight as their labels */
+#userWindow .nav-toggle-row .nav-toggle-text {
+  font-weight: 600;
+}
+
+.contextMenuItem:hover .landing-ex-code {
+  color: var(--color-on-accent);
+}
+
+.landing-ex-status {
+  font-weight: 600;
+  padding: 0 4px 0 8px;
 }
 
 /* A question above the items (route.js's showRouteSplitMenu()). */

@@ -9,6 +9,7 @@ use Ytan\Exception\ForbiddenException;
 use Ytan\Exception\UnauthorizedException;
 use Ytan\Exception\ValidationException;
 use Ytan\Http\Controllers\SettingsController;
+use Ytan\Service\Landing\LandingRules;
 
 /**
  * Covers SettingsController::updateTrackDistanceFilterPresets() and
@@ -365,6 +366,47 @@ final class SettingsControllerTest extends ControllerTestCase
         $this->expectException(ForbiddenException::class);
         $this->controller->updateEtmal(
             $this->request('PUT', '/api/v1/settings/etmal', $this->authPayload(1, ['is_admin' => false]), ['etmal_km' => 30]),
+            $this->response()
+        );
+    }
+
+    public function testLandingRulesAreClampedStoredAndReset(): void
+    {
+        $this->assertSame(LandingRules::defaults(), (new SettingsRepository($this->pdo))->landingRules(), 'NULL = defaults');
+        $admin = $this->authPayload($this->createUser(), ['is_admin' => true]);
+
+        $decoded = $this->decode($this->controller->updateLandingRules(
+            $this->request('PUT', '/api/v1/settings/landing-rules', $admin, ['rules' => ['max_slope_pct' => 12.4, 'reed_laser_m' => 99, 'reed_veg' => 'x', 'window_m' => 'x', 'house_min_m' => -5, 'min_run_m' => 20.6]]),
+            $this->response()
+        ));
+        // unknown keys (reed_veg: the IR rule replaced 2026-11-30) are dropped, invalid values fall back to the default
+        $expected = ['max_slope_pct' => 12, 'reed_laser_m' => 60.0, 'window_m' => 3.0, 'min_run_m' => 21,
+            'tent_slope_deg' => 6, 'tent_walk_m' => 50, 'house_min_m' => 0];
+        $this->assertEquals($expected, $decoded['data']);
+        $this->assertEquals($expected, (new SettingsRepository($this->pdo))->landingRules());
+
+        $decoded = $this->decode($this->controller->updateLandingRules(
+            $this->request('PUT', '/api/v1/settings/landing-rules', $admin, ['reset' => true]),
+            $this->response()
+        ));
+        $this->assertEquals(LandingRules::defaults(), $decoded['data']);
+    }
+
+    public function testLandingRulesRejectAMissingBodyAndNonAdmins(): void
+    {
+        try {
+            $this->controller->updateLandingRules(
+                $this->request('PUT', '/api/v1/settings/landing-rules', $this->authPayload($this->createUser(), ['is_admin' => true]), ['rules' => 5]),
+                $this->response()
+            );
+            $this->fail('Accepted rules = 5');
+        } catch (ValidationException) {
+            $this->addToAssertionCount(1);
+        }
+
+        $this->expectException(ForbiddenException::class);
+        $this->controller->updateLandingRules(
+            $this->request('PUT', '/api/v1/settings/landing-rules', $this->authPayload(1, ['is_admin' => false]), ['reset' => true]),
             $this->response()
         );
     }

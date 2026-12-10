@@ -78,6 +78,9 @@ __pycache__/
 /storage/water/*
 !/storage/water/.gitkeep
 /tools/water/.venv/
+# Landing/campsite search (tools/landing/, dev only): cache of elevation tiles/images and its venv
+/storage/landing/
+/tools/landing/.venv/
 /storage/jobs-heartbeat.json
 /storage/jobs-status.json
 

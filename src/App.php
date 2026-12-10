@@ -244,6 +244,9 @@ final class App
             $rootDir . '/storage/water/water-corrections.json',
             \Ytan\Service\Log\ImportLog::file($rootDir, 'water-corrections')
         ));
+        $c->set(\Ytan\Http\Controllers\LandingAdminController::class, fn ($c) => new \Ytan\Http\Controllers\LandingAdminController(
+            new \Ytan\Service\Landing\LandingCandidates(($_ENV['LANDING_DATA_DIR'] ?? '') !== '' ? (string) $_ENV['LANDING_DATA_DIR'] : $rootDir . '/storage/landing')
+        ));
         $c->set(PoiController::class, fn ($c) => new PoiController($c->get(PoiRepository::class), $c->get('images.poi'), $c->get(\Ytan\Service\Water\PoiWaterDistanceService::class)));
         $c->set(RouteController::class, fn ($c) => new RouteController(
             $c->get(RouteRepository::class),
@@ -686,6 +689,7 @@ final class App
         $app->put('/api/v1/settings/ar', [SettingsController::class, 'updateAr']);
         $app->put('/api/v1/settings/route-merge', [SettingsController::class, 'updateRouteMerge']);
         $app->put('/api/v1/settings/etmal', [SettingsController::class, 'updateEtmal']);
+        $app->put('/api/v1/settings/landing-rules', [SettingsController::class, 'updateLandingRules']);
         $app->put('/api/v1/settings/autoroute', [SettingsController::class, 'updateAutoroute']);
         $app->put('/api/v1/settings/route-smoothing', [SettingsController::class, 'updateRouteSmoothing']);
         $app->get('/api/v1/settings/radar', [RadarSettingsController::class, 'show']);
@@ -868,7 +872,10 @@ final class App
         // Admin tool: the water index's lines as a map overlay, and the admin's
         // corrections of it (WaterIndexAdminController, WaterCorrections).
         $app->get('/admin/water', fn (Request $req, Response $res) => $renderAdmin($res, 'admin-water', ['mapsApiKey' => $mapsApiKey]));
-        $app->get('/api/v1/admin/water/segments', [\Ytan\Http\Controllers\WaterIndexAdminController::class, 'segments']);
+        // landing-site candidates of tools/landing (dev only, read from LANDING_DATA_DIR)
+        $app->get('/admin/landing', fn (Request $req, Response $res) => $renderAdmin($res, 'admin-landing', ['mapsApiKey' => $mapsApiKey]));
+        $app->get('/api/v1/admin/landing/candidates', [\Ytan\Http\Controllers\LandingAdminController::class, 'candidates']);
+        $app->get('/api/v1/admin/water/segments',[\Ytan\Http\Controllers\WaterIndexAdminController::class, 'segments']);
         $app->get('/api/v1/admin/water/corrections', [\Ytan\Http\Controllers\WaterIndexAdminController::class, 'index']);
         $app->post('/api/v1/admin/water/corrections', [\Ytan\Http\Controllers\WaterIndexAdminController::class, 'create']);
         $app->put('/api/v1/admin/water/corrections/{id:[0-9]+}', [\Ytan\Http\Controllers\WaterIndexAdminController::class, 'update']);
@@ -929,6 +936,7 @@ final class App
                 'routeAnimation' => $settings->routeAnimationSettings(),
                 'routeMergeMidpointMeters' => $settings->routeMergeMidpointMeters(),
                 'etmalKm' => $settings->etmalKm(),
+                'landingRules' => $settings->landingRules(),
                 'autorouteShoreMeters' => $settings->autorouteShoreMeters(),
                 'autorouteShoreMaxMeters' => $settings->autorouteShoreMaxMeters(),
                 'routeSmoothingSharePercent' => $settings->routeSmoothingSharePercent(),

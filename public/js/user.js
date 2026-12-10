@@ -57,6 +57,11 @@ function showUserWindow() {
                 (typeof canRouteCheck === 'function' && canRouteCheck()
                     ? profileSubRowHtml('userPaddleLevelBtn', 'showPaddleLevelForm();', 'rowing', t('user.paddle_level_button')) : '') +
                 profileSubRowHtml('userWatchBtn', 'showWatchSection();', 'watch', t('watch.title')) +
+                // admins: switches the landing examples tool's toolbar button on (landing-example.js, per device)
+                (user.is_admin
+                    ? '<li><label class="nav-toggle-row"><i class="material-icons-round nav-menu-row-icon">flag</i><span class="nav-toggle-text">' + t('landing_example.profile_toggle') + '</span>' +
+                      '<input type="checkbox" id="landingExampleToggle" class="nav-switch-input" data-on-change="toggleLandingExampleTool(this.checked);"' + (settings.landingExampleTool === true ? ' checked' : '') + '>' +
+                      '<span class="nav-switch-track"><span class="nav-switch-thumb"></span></span></label></li>' : '') +
                 profileSubRowHtml('userDeleteAccountBtn', 'showAccountDeletion();', 'delete_forever', t('account_deletion.button')) +
             '</ul>' +
             '<button id="userLogoutBtn" class="nav-btn-secondary nav-btn-danger" type="button" data-on-click="logoutUser()"><i class="material-icons-round">logout</i>&nbsp;' + t('user.logout_button') + '</button>' +
@@ -563,6 +568,7 @@ function logoutUser() {
     cancelEditRoute();
     closePoiEditWindow();
     document.getElementById('routeButton').classList.remove('active');
+    updateLandingExampleButton(); // hides it and ends a running tool
     updateProfileRowLabel();
     updateAdminMenuVisibility();
     updatePendingChangesMenuVisibility();

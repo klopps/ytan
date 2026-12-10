@@ -352,6 +352,9 @@ function detachLongPressCandidate(overlay) {
  * @param {{handler: ?function, event: {latLng: google.maps.LatLng}}} pending
  */
 function fireLongPress(pending) {
+    if (landingExampleRightClick()) { // landing examples tool on (landing-example.js)
+        return;
+    }
     if (shapeEditorActive) {
         return;
     }
@@ -1107,6 +1110,9 @@ function initMap() {
     // 'contextmenu' listeners, wired up separately by poi.js/route.js/
     // area.js), so this needs no hit-testing of its own.
     map.addListener('rightclick', (event) => {
+        if (landingExampleRightClick()) { // landing examples tool on (landing-example.js)
+            return;
+        }
         if (shapeEditorActive) {
             return;
         }

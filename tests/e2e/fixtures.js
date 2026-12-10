@@ -91,8 +91,9 @@ async function apiAdminToken(request) {
  * before anything else runs, so the token must be in localStorage BEFORE
  * that load). Waits for the map and the signed-in user.
  */
-async function loginInBrowser(page, request, baseURL, path = '/') {
-  const token = await apiToken(request);
+async function loginInBrowser(page, request, baseURL, path = '/', { admin = false } = {}) {
+  // admin: signed in as the e2e admin (admin-only UI such as the landing examples tool)
+  const token = admin ? await apiAdminToken(request) : await apiToken(request);
   await page.context().addCookies([
     { name: 'gdpr_accepted', value: 'yes', url: baseURL },
   ]);

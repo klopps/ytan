@@ -681,6 +681,9 @@ function applyUserData(data) {
         user.pending_account_deletion_expires_at = data.pending_account_deletion_expires_at || null;
     }
     sessionStorage.setItem('user', JSON.stringify(user));
+    if (typeof updateLandingExampleButton === 'function') {
+        updateLandingExampleButton(); // landing-example.js (admins only)
+    }
 }
 
 /**

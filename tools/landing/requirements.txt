@@ -1,0 +1,9 @@
+numpy
+scipy
+pyproj
+requests
+tifffile
+imagecodecs
+pillow
+osmium
+laspy[lazrs]

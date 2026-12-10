@@ -202,6 +202,87 @@ function showCaptchaDialog(question) {
 }
 
 /**
+ * Same overlay shell with a multi-line text field - the landing examples
+ * tool asks for the reason of a "--" example with it (landing-example.js).
+ * Resolves the entered text (may be empty), or null if cancelled. Enter
+ * inserts a line break; Ctrl/Cmd+Enter saves, Escape cancels.
+ *
+ * @param {string} message
+ * @param {{confirmLabel?: string, cancelLabel?: string}} [options]
+ */
+function showTextDialog(message, options) {
+    var opts = options || {};
+    return new Promise(function (resolve) {
+        var overlay = document.createElement('div');
+        overlay.className = 'confirm-dialog-overlay';
+
+        var dialog = document.createElement('div');
+        dialog.className = 'confirm-dialog confirm-dialog-default';
+
+        var icon = document.createElement('i');
+        icon.className = 'material-icons-round confirm-dialog-icon';
+        icon.textContent = 'edit';
+
+        var text = document.createElement('div');
+        text.className = 'confirm-dialog-message';
+        text.textContent = message;
+
+        var input = document.createElement('textarea');
+        input.className = 'confirm-dialog-input confirm-dialog-textarea';
+        input.rows = 3;
+        input.maxLength = 1000;
+
+        var actions = document.createElement('div');
+        actions.className = 'confirm-dialog-actions';
+
+        var cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'button confirm-dialog-cancel';
+        cancelBtn.textContent = opts.cancelLabel || t('common.cancel');
+
+        var confirmBtn = document.createElement('button');
+        confirmBtn.type = 'button';
+        confirmBtn.className = 'startbtn confirm-dialog-confirm';
+        confirmBtn.textContent = opts.confirmLabel || t('confirm_dialog.ok');
+
+        function close(result) {
+            document.removeEventListener('keydown', onKeydown);
+            overlay.remove();
+            resolve(result);
+        }
+
+        function onKeydown(event) {
+            trapDialogFocus(event, dialog);
+            if (event.key === 'Escape') {
+                close(null);
+            } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+                close(input.value);
+            }
+        }
+
+        cancelBtn.addEventListener('click', function () {
+            close(null);
+        });
+        confirmBtn.addEventListener('click', function () {
+            close(input.value);
+        });
+
+        actions.appendChild(cancelBtn);
+        actions.appendChild(confirmBtn);
+
+        dialog.appendChild(icon);
+        dialog.appendChild(text);
+        dialog.appendChild(input);
+        dialog.appendChild(actions);
+        overlay.appendChild(dialog);
+        document.body.appendChild(overlay);
+
+        document.addEventListener('keydown', onKeydown);
+        input.focus();
+    });
+}
+
+/**
  * "Merge routes" dialog (route.js: confirmRouteMerge()) - same overlay shell
  * as above. Two radio buttons pick the route that stays (A preselected =
  * the route whose context menu started it), a name field starts with

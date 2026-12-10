@@ -332,8 +332,14 @@ function showSecondToolbar(elementId) {
 
     log('showSecondToolbar(' + elementId + ')', LOG_INFO);
 
-    if (!['areaButton', 'poiButton', 'routeButton', 'poiMove'].includes(elementId)) {
+    if (!['areaButton', 'poiButton', 'routeButton', 'poiMove', 'landingExampleButton'].includes(elementId)) {
        return;
+    }
+
+    // Landing examples tool: its toolbar follows the tool's state (landing-example.js).
+    if (elementId === 'landingExampleButton') {
+        landingExampleRenderToolbar();
+        return;
     }
 
     // Moving an existing POI: no form, so save and cancel both live here.
@@ -476,7 +482,7 @@ function editorKeydown(event) {
         || (target.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|reset)$/i.test(target.type)))) {
         return;
     }
-    if (routeEditorEscape() || areaEditorEscape() || poiEditorEscape()) {
+    if (routeEditorEscape() || areaEditorEscape() || poiEditorEscape() || landingExampleEscape()) {
         event.preventDefault();
     }
 }

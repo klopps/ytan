@@ -1768,27 +1768,22 @@ function savePoi(i) {
     // for why. clientId is the array/map's own id (negative placeholder
     // for a brand-new POI until it syncs); the network payload queued
     // below still sends null for a create, exactly like the POST always did.
-    var clientId = isNew ? generateLocalId() : realId;
-    poiData.id = clientId;
-
-    var index;
     if (isNew) {
-        index = pois.push(poiData) - 1;
-        log('new index: ' + index, LOG_INFO);
+        createPoiLocal(poiData);
     } else {
-        index = i;
-        pois[index] = poiData;
+        poiData.id = realId;
+        pois[i] = poiData;
         log('UPDATE array pois[' + i + ']', LOG_INFO);
-    }
-    setPoi(index);
+        setPoi(i);
 
-    var networkPayload = Object.assign({}, poiData, {
-        id: isNew ? null : clientId,
-        expected_updated_at: previousUpdatedAt
-    });
-    enqueueChange('poi', isNew ? 'create' : 'update', clientId, networkPayload).then(function () {
-        syncPendingChanges({ manual: false });
-    });
+        var networkPayload = Object.assign({}, poiData, {
+            id: realId,
+            expected_updated_at: previousUpdatedAt
+        });
+        enqueueChange('poi', 'update', realId, networkPayload).then(function () {
+            syncPendingChanges({ manual: false });
+        });
+    }
 
     closePoiEditWindow();
     enableAreaButton();
@@ -1797,6 +1792,27 @@ function savePoi(i) {
     editMode(false);
 
     return true;
+}
+
+/**
+ * Creates a POI the local-first way (savePoi() and the landing examples
+ * tool, landing-example.js): a negative placeholder id, onto the map at
+ * once, the create queued for offline-sync.js (the POST sends id null; the
+ * placeholder is swapped for the real id by reconcilePoiLocalId()).
+ * Returns the index in pois[].
+ */
+function createPoiLocal(poiData) {
+    var clientId = generateLocalId();
+    poiData.id = clientId;
+    var index = pois.push(poiData) - 1;
+    log('new index: ' + index, LOG_INFO);
+    setPoi(index);
+
+    var networkPayload = Object.assign({}, poiData, { id: null, expected_updated_at: null });
+    enqueueChange('poi', 'create', clientId, networkPayload).then(function () {
+        syncPendingChanges({ manual: false });
+    });
+    return index;
 }
 
 /**

@@ -88,6 +88,38 @@ function saveEtmalSettings() {
     });
 }
 
+/**
+ * Landing site search: thresholds of the landing rules (LandingRules, tools/landing/landing_rules.py);
+ * reset = back to the defaults. The fields then show the values as stored (clamped).
+ */
+function saveLandingRules(reset) {
+    var btn = document.getElementById('settingLandingSaveBtn');
+    var fields = { max_slope_pct: 'settingLandingSlope', window_m: 'settingLandingWindow', min_run_m: 'settingLandingMinRun', reed_laser_m: 'settingLandingReedLaser',
+        tent_slope_deg: 'settingLandingTentSlope', tent_walk_m: 'settingLandingTentWalk', house_min_m: 'settingLandingHouseMin' };
+    var body = { rules: {} };
+    if (reset) {
+        body = { reset: true };
+    } else {
+        Object.keys(fields).forEach(function (key) {
+            body.rules[key] = parseFloat(document.getElementById(fields[key]).value);
+        });
+    }
+    btn.disabled = true;
+    Ytan.put('/settings/landing-rules', body).then(function (answer) {
+        var stored = answer && answer.data ? answer.data : answer;
+        Object.keys(fields).forEach(function (key) {
+            if (stored && stored[key] !== undefined) {
+                document.getElementById(fields[key]).value = stored[key];
+            }
+        });
+        showAdminToast(t('common.saved'), 'success');
+    }).catch(function (err) {
+        showAdminToast(t('common.save_failed', { error: err.message }), 'error');
+    }).finally(function () {
+        btn.disabled = false;
+    });
+}
+
 /** Autorouting: the default minimum distance to the shore in meters (AutorouteController). */
 function saveAutorouteSettings() {
     var btn = document.getElementById('settingAutorouteSaveBtn');

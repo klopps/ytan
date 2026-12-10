@@ -139,6 +139,66 @@ require $rootDir . '/templates/partials/admin-shell-header.php';
         <button type="button" class="btn btn-primary mt-3" id="settingEtmalSaveBtn" data-on-click="saveEtmalSettings();"><?= $t('common.save') ?></button>
     </div>
 </div>
+<?php $landingRanges = \Ytan\Service\Landing\LandingRules::RANGES; ?>
+<div class="card mt-3">
+    <div class="card-body">
+        <h2 class="h6"><?= $t('admin.settings.landing_title') ?></h2>
+        <p class="text-muted small"><?= $t('admin.settings.landing_hint') ?></p>
+        <div class="row g-3">
+            <div class="col-sm-3">
+                <label for="settingLandingSlope" class="form-label"><?= $t('admin.settings.landing_max_slope') ?></label>
+                <div class="input-group">
+                    <input type="number" min="<?= $landingRanges['max_slope_pct'][0] ?>" max="<?= $landingRanges['max_slope_pct'][1] ?>" step="1" class="form-control" id="settingLandingSlope" value="<?= (int) $landingRules['max_slope_pct'] ?>">
+                    <span class="input-group-text">%</span>
+                </div>
+            </div>
+            <div class="col-sm-3">
+                <label for="settingLandingWindow" class="form-label"><?= $t('admin.settings.landing_window') ?></label>
+                <div class="input-group">
+                    <input type="number" min="<?= $landingRanges['window_m'][0] ?>" max="<?= $landingRanges['window_m'][1] ?>" step="0.5" class="form-control" id="settingLandingWindow" value="<?= htmlspecialchars((string) $landingRules['window_m']) ?>">
+                    <span class="input-group-text">m</span>
+                </div>
+            </div>
+            <div class="col-sm-3">
+                <label for="settingLandingMinRun" class="form-label"><?= $t('admin.settings.landing_min_run') ?></label>
+                <div class="input-group">
+                    <input type="number" min="<?= $landingRanges['min_run_m'][0] ?>" max="<?= $landingRanges['min_run_m'][1] ?>" step="1" class="form-control" id="settingLandingMinRun" value="<?= (int) $landingRules['min_run_m'] ?>">
+                    <span class="input-group-text"><?= $t('admin.settings.landing_cells') ?></span>
+                </div>
+            </div>
+            <div class="col-sm-3">
+                <label for="settingLandingReedLaser" class="form-label"><?= $t('admin.settings.landing_reed_laser') ?></label>
+                <div class="input-group">
+                    <input type="number" min="<?= $landingRanges['reed_laser_m'][0] ?>" max="<?= $landingRanges['reed_laser_m'][1] ?>" step="1" class="form-control" id="settingLandingReedLaser" value="<?= htmlspecialchars((string) $landingRules['reed_laser_m']) ?>">
+                    <span class="input-group-text">m</span>
+                </div>
+            </div>
+            <div class="col-sm-3">
+                <label for="settingLandingTentSlope" class="form-label"><?= $t('admin.settings.landing_tent_slope') ?></label>
+                <div class="input-group">
+                    <input type="number" min="<?= $landingRanges['tent_slope_deg'][0] ?>" max="<?= $landingRanges['tent_slope_deg'][1] ?>" step="1" class="form-control" id="settingLandingTentSlope" value="<?= (int) $landingRules['tent_slope_deg'] ?>">
+                    <span class="input-group-text">°</span>
+                </div>
+            </div>
+            <div class="col-sm-3">
+                <label for="settingLandingTentWalk" class="form-label"><?= $t('admin.settings.landing_tent_walk') ?></label>
+                <div class="input-group">
+                    <input type="number" min="<?= $landingRanges['tent_walk_m'][0] ?>" max="<?= $landingRanges['tent_walk_m'][1] ?>" step="5" class="form-control" id="settingLandingTentWalk" value="<?= (int) $landingRules['tent_walk_m'] ?>">
+                    <span class="input-group-text">m</span>
+                </div>
+            </div>
+            <div class="col-sm-3">
+                <label for="settingLandingHouseMin" class="form-label"><?= $t('admin.settings.landing_house_min') ?></label>
+                <div class="input-group">
+                    <input type="number" min="<?= $landingRanges['house_min_m'][0] ?>" max="<?= $landingRanges['house_min_m'][1] ?>" step="10" class="form-control" id="settingLandingHouseMin" value="<?= (int) $landingRules['house_min_m'] ?>">
+                    <span class="input-group-text">m</span>
+                </div>
+            </div>
+        </div>
+        <button type="button" class="btn btn-primary mt-3" id="settingLandingSaveBtn" data-on-click="saveLandingRules(false);"><?= $t('common.save') ?></button>
+        <button type="button" class="btn btn-outline-secondary mt-3 ms-2" data-on-click="saveLandingRules(true);"><?= $t('admin.settings.landing_reset') ?></button>
+    </div>
+</div>
 <div class="card mt-3">
     <div class="card-body">
         <h2 class="h6"><?= $t('admin.settings.autoroute_title') ?></h2>

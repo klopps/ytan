@@ -276,6 +276,12 @@ function loadSettings() {
         } else {
             delete document.documentElement.dataset.theme;
         }
+
+        // landing examples tool (landing-example.js): its toolbar button, admins only
+        settings['landingExampleTool'] = settings['landingExampleTool'] === true;
+        if (typeof updateLandingExampleButton === 'function') {
+            updateLandingExampleButton();
+        }
     }
 }
 

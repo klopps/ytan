@@ -482,6 +482,28 @@ final class SettingsRepository
         ]);
     }
 
+    /**
+     * The landing rules' thresholds, normalized (NULL in the database =
+     * LandingRules::defaults()).
+     *
+     * @return array<string, int|float>
+     */
+    public function landingRules(): array
+    {
+        $value = $this->column('landing_rules');
+        $rules = is_string($value) ? json_decode($value, true) : null;
+
+        return \Ytan\Service\Landing\LandingRules::normalize(is_array($rules) ? $rules : null);
+    }
+
+    /** @param array<string, mixed>|null $rules null = back to the defaults */
+    public function setLandingRules(?array $rules): void
+    {
+        $this->write('UPDATE app_settings SET landing_rules = ? WHERE id = 1', [
+            $rules === null ? null : json_encode(\Ytan\Service\Landing\LandingRules::normalize($rules)),
+        ]);
+    }
+
     /** @param array<string, mixed> $config normalized by WindConfig::normalize() */
     public function setWindSettings(array $config): void
     {

@@ -21,5 +21,6 @@ public/app
 public/.user.ini
 tools/.venv
 tools/water
+tools/landing
 __pycache__
 storage
