@@ -68,7 +68,11 @@ final class UserController extends BaseController
         $user = $this->users->create($data);
         $token = $this->users->createToken((int) $user['id'], 'invite', 7 * 24 * 3600);
         $link = $this->appUrl . '/set-password?token=' . $token;
-        $this->mail->sendInvite($user['email'], $user['username'], $link);
+        // The new user has never used YTAN: the inviting admin's language is
+        // the best guess, kept until their own first page load replaces it.
+        $locale = $this->mail->requestLocale();
+        $this->users->setLocale((int) $user['id'], $locale);
+        $this->mail->sendInvite($user['email'], MailService::greetingName($user), $link, $locale);
 
         unset($user['password']);
 
@@ -151,7 +155,7 @@ final class UserController extends BaseController
 
         $token = $this->users->createToken($id, 'reset', 3600);
         $link = $this->appUrl . '/set-password?token=' . $token;
-        $this->mail->sendPasswordReset($user['email'], $link);
+        $this->mail->sendPasswordReset($user['email'], MailService::greetingName($user), $link, MailService::recipientLocale($user));
 
         return $this->json($response, ['message' => 'Password reset email sent.']);
     }

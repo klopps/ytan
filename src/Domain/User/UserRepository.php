@@ -218,6 +218,16 @@ final class UserRepository
     }
 
     /**
+     * Remembers the language the user uses YTAN in (mails in their language,
+     * MailService::recipientLocale()). Writes only when it changed.
+     */
+    public function setLocale(int $id, string $locale): void
+    {
+        $this->db->prepare('UPDATE user SET locale = ? WHERE id = ? AND (locale IS NULL OR locale <> ?)')
+            ->execute([$locale, $id, $locale]);
+    }
+
+    /**
      * Autorouting preferences: the user's own distance to the shore in metres
      * (null = the admin default) and whether the distance rule is on.
      *

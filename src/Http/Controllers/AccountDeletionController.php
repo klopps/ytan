@@ -78,6 +78,7 @@ final class AccountDeletionController extends BaseController
         try {
             $this->mail->sendAccountDeletionConfirmation(
                 (string) $user['email'],
+                MailService::greetingName($user),
                 (string) $user['username'],
                 $this->appUrl . '/confirm-account-deletion?token=' . $token
             );
@@ -116,7 +117,7 @@ final class AccountDeletionController extends BaseController
 
         if ($user !== null) {
             try {
-                $this->mail->sendAccountDeleted((string) $user['email'], (string) $user['username']);
+                $this->mail->sendAccountDeleted((string) $user['email'], MailService::greetingName($user), (string) $user['username']);
             } catch (\Throwable $e) {
                 // The account is gone either way - a mail problem must not report a failure.
                 error_log('Account deletion mail failed: ' . $e->getMessage());

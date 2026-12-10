@@ -6,8 +6,33 @@ namespace Ytan\Service;
 
 use PHPMailer\PHPMailer\PHPMailer;
 
+/**
+ * Every mail YTAN sends (todo.md "E-Mails verbessern", built after the
+ * dailyTask project's MailService): written in the recipient's language,
+ * HTML layout from templates/mail.php with the embedded YTAN logo, plus a
+ * plain-text alternative for clients without HTML.
+ *
+ * Language: each send method takes an optional locale. Null = the current
+ * request's locale ($requestLocale, resolved in App::create()) - right for
+ * mails the recipient triggers themselves (forgot password, email change,
+ * account deletion). Mails triggered by somebody else (admin reset, tour
+ * notifications) pass the recipient's stored `user.locale`
+ * (recipientLocale(); remembered by AuthController::me()/login on every
+ * page load), which falls back to the request locale while still unknown.
+ * Texts are the `mail.*` keys of resources/i18n/{de,en}.json.
+ */
 final class MailService
 {
+    private const LOGO_FILE = '/public/images/ytan-logo.png';
+
+    private readonly string $rootDir;
+
+    /** @var array<string, Translator> */
+    private array $translators = [];
+
+    /**
+     * @param string[] $locales supported locales (SUPPORTED_LOCALES)
+     */
     public function __construct(
         private readonly string $host,
         private readonly int $port,
@@ -16,146 +41,261 @@ final class MailService
         private readonly string $from,
         private readonly string $encryption,
         private readonly string $appName,
+        private readonly string $appUrl = '',
+        ?string $rootDir = null,
+        private readonly string $requestLocale = 'de',
+        private readonly array $locales = ['de', 'en'],
     ) {
+        $this->rootDir = $rootDir ?? dirname(__DIR__, 2);
     }
 
-    public function sendInvite(string $toEmail, string $username, string $link): void
+    /** How a mail greets a user row: first name if set, else username. */
+    public static function greetingName(array $user): string
     {
-        $this->send(
-            $toEmail,
-            $this->appName . ' - Set up your account',
-            "Hello $username,\n\n" .
-            "An account has been created for you on " . $this->appName . ".\n" .
-            "Please use the link below to set your password and log in for the first time:\n\n" .
-            "$link\n\n" .
-            "This link is valid for 7 days."
-        );
+        $firstname = trim((string) ($user['firstname'] ?? ''));
+
+        return $firstname !== '' ? $firstname : (string) ($user['username'] ?? '');
     }
 
-    public function sendPasswordReset(string $toEmail, string $link): void
+    /** The language a user last used YTAN in (`user.locale`), null = unknown. */
+    public static function recipientLocale(array $user): ?string
     {
-        $this->send(
-            $toEmail,
-            $this->appName . ' - Reset your password',
-            "You (or someone else) requested a password reset for your " . $this->appName . " account.\n" .
-            "Use the link below to set a new password:\n\n" .
-            "$link\n\n" .
-            "This link is valid for 1 hour. If you did not request this, you can ignore this email."
-        );
+        $locale = (string) ($user['locale'] ?? '');
+
+        return $locale !== '' ? $locale : null;
     }
 
-    public function sendEmailChangeConfirmation(string $toNewEmail, string $link): void
+    /** Locale of the current request, the default for mails without one. */
+    public function requestLocale(): string
     {
-        $this->send(
-            $toNewEmail,
-            $this->appName . ' - Confirm your new email address',
-            "You requested to change the email address on your " . $this->appName . " account to this one.\n" .
-            "Use the link below to confirm the change:\n\n" .
-            "$link\n\n" .
-            "This link is valid for 1 hour. If you did not request this, you can ignore this email."
-        );
+        return $this->resolveLocale(null);
     }
 
-    public function sendAccountDeletionConfirmation(string $toEmail, string $username, string $link): void
+    public function sendInvite(string $toEmail, string $toName, string $link, ?string $locale = null): void
     {
-        $this->send(
-            $toEmail,
-            $this->appName . ' - Confirm the deletion of your account',
-            "You asked to delete your " . $this->appName . " account \"$username\".\n" .
-            "Use the link below to delete it for good:\n\n" .
-            "$link\n\n" .
-            "Your private POIs, routes, areas and tours will be deleted together with their photos; " .
-            "public ones stay visible and are handed over to the " . $this->appName . " administrators. " .
-            "This cannot be undone.\n\n" .
-            "This link is valid for 1 hour. Until you open it you can withdraw the request in your profile. " .
-            "If you did not ask for this, change your password."
-        );
+        $this->sendComposed($toEmail, $this->compose('invite', $locale, $toName, [], $link));
     }
 
-    public function sendAccountDeleted(string $toEmail, string $username): void
+    public function sendPasswordReset(string $toEmail, string $toName, string $link, ?string $locale = null): void
     {
-        $this->send(
-            $toEmail,
-            $this->appName . ' - Your account has been deleted',
-            "Your " . $this->appName . " account \"$username\" has been deleted.\n" .
-            "Your private content was deleted; public content now belongs to the " . $this->appName . " administrators."
-        );
+        $this->sendComposed($toEmail, $this->compose('reset', $locale, $toName, [], $link));
     }
 
-    public function sendTourRouteChanged(string $toEmail, string $tourName, string $routeName, string $link): void
+    /** Sent to the NEW address - that's the one that needs proving. */
+    public function sendEmailChangeConfirmation(string $toNewEmail, string $toName, string $link, ?string $locale = null): void
     {
-        $this->send(
-            $toEmail,
-            $this->appName . " - A route in your tour \"$tourName\" was changed",
-            "The route \"$routeName\", which is part of your tour \"$tourName\", was just changed.\n" .
-            "Please check your tour to make sure it still makes sense:\n\n" .
-            "$link"
-        );
+        $this->sendComposed($toNewEmail, $this->compose('email_change', $locale, $toName, [], $link));
     }
 
-    public function sendTourRouteDeleted(string $toEmail, string $tourName, string $routeName): void
+    public function sendAccountDeletionConfirmation(string $toEmail, string $toName, string $username, string $link, ?string $locale = null): void
     {
-        $this->send(
-            $toEmail,
-            $this->appName . " - A route in your tour \"$tourName\" was deleted",
-            "The route \"$routeName\", which was part of your tour \"$tourName\", has just been deleted.\n" .
-            "Please check your tour and remove it if it's no longer needed."
-        );
+        $this->sendComposed($toEmail, $this->compose('account_delete', $locale, $toName, ['username' => $username], $link));
     }
 
-    public function sendRouteAutoUnpublished(string $toEmail, string $routeName): void
+    public function sendAccountDeleted(string $toEmail, string $toName, string $username, ?string $locale = null): void
     {
-        $this->send(
-            $toEmail,
-            $this->appName . ' - Your public route was deleted',
-            "Your public route \"$routeName\" has been deleted. Because it was part of one or more tours, " .
-            "you're receiving this separate notice: it is no longer publicly visible."
-        );
+        $this->sendComposed($toEmail, $this->compose('account_deleted', $locale, $toName, ['username' => $username]));
     }
 
-    private function send(string $toEmail, string $subject, string $bodyText): void
+    public function sendTourRouteChanged(string $toEmail, string $toName, string $tourName, string $routeName, string $link, ?string $locale = null): void
     {
-        $this->buildMailer($toEmail, $subject, $bodyText)->send();
+        $this->sendComposed($toEmail, $this->compose('tour_route_changed', $locale, $toName, ['tour' => $tourName, 'route' => $routeName], $link));
+    }
+
+    public function sendTourRouteDeleted(string $toEmail, string $toName, string $tourName, string $routeName, ?string $locale = null): void
+    {
+        $this->sendComposed($toEmail, $this->compose('tour_route_deleted', $locale, $toName, ['tour' => $tourName, 'route' => $routeName]));
+    }
+
+    public function sendRouteAutoUnpublished(string $toEmail, string $toName, string $routeName, ?string $locale = null): void
+    {
+        $this->sendComposed($toEmail, $this->compose('route_unpublished', $locale, $toName, ['route' => $routeName]));
+    }
+
+    /**
+     * Builds one mail without sending it (also used by the tests).
+     *
+     * @param array<string, string> $vars placeholders of the texts besides {app}/{name}
+     * @return array{locale: string, subject: string, html: string, text: string}
+     */
+    public function compose(string $kind, ?string $locale, string $toName, array $vars = [], string $link = ''): array
+    {
+        $locale = $this->resolveLocale($locale);
+        $tr = $this->translator($locale);
+        $vars = ['app' => $this->appName, 'name' => $toName] + $vars;
+        $t = static fn (string $key): string => $tr->t($key, $vars);
+
+        // Keys listed literally (not built from $kind) so the translation
+        // tool's usage scan finds them.
+        $texts = match ($kind) {
+            'invite' => [
+                'subject' => $t('mail.invite.subject'),
+                'intro' => [$t('mail.invite.intro')],
+                'action' => $t('mail.invite.action'),
+                'notes' => [$t('mail.invite.validity')],
+            ],
+            'reset' => [
+                'subject' => $t('mail.reset.subject'),
+                'intro' => [$t('mail.reset.intro')],
+                'action' => $t('mail.reset.action'),
+                'notes' => [$t('mail.reset.validity'), $t('mail.reset.ignore')],
+            ],
+            'email_change' => [
+                'subject' => $t('mail.email_change.subject'),
+                'intro' => [$t('mail.email_change.intro')],
+                'action' => $t('mail.email_change.action'),
+                'notes' => [$t('mail.email_change.validity'), $t('mail.email_change.ignore')],
+            ],
+            'account_delete' => [
+                'subject' => $t('mail.account_delete.subject'),
+                'intro' => [$t('mail.account_delete.intro'), $t('mail.account_delete.consequences')],
+                'action' => $t('mail.account_delete.action'),
+                'notes' => [$t('mail.account_delete.validity'), $t('mail.account_delete.ignore')],
+            ],
+            'account_deleted' => [
+                'subject' => $t('mail.account_deleted.subject'),
+                'intro' => [$t('mail.account_deleted.intro'), $t('mail.account_deleted.consequences')],
+                'action' => '',
+                'notes' => [],
+            ],
+            'tour_route_changed' => [
+                'subject' => $t('mail.tour_route_changed.subject'),
+                'intro' => [$t('mail.tour_route_changed.intro')],
+                'action' => $t('mail.tour_route_changed.action'),
+                'notes' => [],
+            ],
+            'tour_route_deleted' => [
+                'subject' => $t('mail.tour_route_deleted.subject'),
+                'intro' => [$t('mail.tour_route_deleted.intro')],
+                'action' => '',
+                'notes' => [],
+            ],
+            'route_unpublished' => [
+                'subject' => $t('mail.route_unpublished.subject'),
+                'intro' => [$t('mail.route_unpublished.intro')],
+                'action' => '',
+                'notes' => [],
+            ],
+            default => throw new \InvalidArgumentException("Unknown mail kind: $kind"),
+        };
+        $subject = $texts['subject'];
+        $action = $link !== '' ? $texts['action'] : '';
+
+        $data = [
+            'lang' => $locale,
+            'subject' => $subject,
+            'appName' => $this->appName,
+            'hasLogo' => is_file($this->logoPath()),
+            'greeting' => $toName !== '' ? $t('mail.greeting') : $t('mail.greeting_anonymous'),
+            'paragraphs' => $texts['intro'],
+            'actionLabel' => $action,
+            'actionUrl' => $action !== '' ? $link : '',
+            'notes' => $texts['notes'],
+            'linkFallback' => $t('mail.link_fallback'),
+            'footer' => $t('mail.footer'),
+            'imprintLabel' => $tr->t('app.nav.imprint'),
+            'privacyLabel' => $tr->t('app.nav.privacy_note'),
+            'appUrl' => $this->appUrl,
+        ];
+
+        $text = $data['greeting'] . "\n\n" . implode("\n\n", $data['paragraphs']) . "\n\n";
+        if ($data['actionUrl'] !== '') {
+            $text .= $data['actionLabel'] . ":\n" . $data['actionUrl'] . "\n\n";
+        }
+        if ($data['notes'] !== []) {
+            $text .= implode("\n", $data['notes']) . "\n\n";
+        }
+        $text .= "-- \n" . $data['footer'] . ($this->appUrl !== '' ? "\n" . rtrim($this->appUrl, '/') : '');
+
+        return [
+            'locale' => $locale,
+            'subject' => $subject,
+            'html' => $this->render($data),
+            'text' => $text,
+        ];
+    }
+
+    private function resolveLocale(?string $locale): string
+    {
+        foreach ([$locale, $this->requestLocale] as $candidate) {
+            if ($candidate !== null && in_array($candidate, $this->locales, true)) {
+                return $candidate;
+            }
+        }
+
+        return $this->locales[0] ?? 'de';
+    }
+
+    private function translator(string $locale): Translator
+    {
+        return $this->translators[$locale] ??= new Translator($this->rootDir . '/resources/i18n', $locale);
+    }
+
+    private function logoPath(): string
+    {
+        return $this->rootDir . self::LOGO_FILE;
+    }
+
+    /** @param array<string, mixed> $data */
+    private function render(array $data): string
+    {
+        extract($data, EXTR_SKIP);
+        ob_start();
+        require $this->rootDir . '/templates/mail.php';
+
+        return (string) ob_get_clean();
+    }
+
+    /** @param array{subject: string, html: string, text: string} $mail */
+    private function sendComposed(string $toEmail, array $mail): void
+    {
+        $this->buildMailer($toEmail, $mail)->send();
     }
 
     /**
      * Builds and configures the PHPMailer instance but never calls send()
-     * itself - split out from send() purely so a test can inspect the
-     * composed message (via PHPMailer's own preSend()/getSentMIMEMessage(),
+     * itself - split out from sendComposed() purely so a test can inspect
+     * the composed message (via PHPMailer's own preSend()/getSentMIMEMessage(),
      * which never touch the network) without needing a real SMTP server.
      *
      * PHPMailer defaults CharSet to iso-8859-1 and Encoding to 8bit -
-     * everything this app sends (subjects/bodies built from PHP string
-     * literals, translated text, and user-supplied values like tour/route/
-     * user names) is UTF-8, so left at the default, any non-ASCII character
-     * (German umlauts/ß in particular) was declared as the wrong charset
-     * and rendered incorrectly in the recipient's mail client. CharSet is
-     * set explicitly to UTF-8; Encoding to quoted-printable, which PHPMailer's
-     * own docs recommend pairing with UTF-8 for content that's mostly plain
-     * ASCII with occasional multi-byte characters (this app's emails, e.g.
-     * "the route <RouteNameWithUmlaut> was changed") - it stays readable
-     * even opened as raw source, unlike base64.
+     * everything this app sends (translated text and user-supplied values
+     * like tour/route/user names) is UTF-8, so left at the default, any
+     * non-ASCII character (German umlauts/ß in particular) was declared as
+     * the wrong charset and rendered incorrectly in the recipient's mail
+     * client. CharSet is set explicitly to UTF-8; Encoding to
+     * quoted-printable, which PHPMailer's own docs recommend pairing with
+     * UTF-8 for content that's mostly plain ASCII with occasional multi-byte
+     * characters - it stays readable even opened as raw source, unlike base64.
+     *
+     * @param array{subject: string, html: string, text: string} $mail
      */
-    private function buildMailer(string $toEmail, string $subject, string $bodyText): PHPMailer
+    private function buildMailer(string $toEmail, array $mail): PHPMailer
     {
-        $mail = new PHPMailer(true);
-        $mail->CharSet = PHPMailer::CHARSET_UTF8;
-        $mail->Encoding = PHPMailer::ENCODING_QUOTED_PRINTABLE;
-        $mail->isSMTP();
-        $mail->Host = $this->host;
-        $mail->Port = $this->port;
-        $mail->SMTPAuth = $this->username !== '';
-        $mail->Username = $this->username;
-        $mail->Password = $this->password;
+        $mailer = new PHPMailer(true);
+        $mailer->CharSet = PHPMailer::CHARSET_UTF8;
+        $mailer->Encoding = PHPMailer::ENCODING_QUOTED_PRINTABLE;
+        $mailer->isSMTP();
+        $mailer->Host = $this->host;
+        $mailer->Port = $this->port;
+        $mailer->SMTPAuth = $this->username !== '';
+        $mailer->Username = $this->username;
+        $mailer->Password = $this->password;
         if ($this->encryption !== '') {
-            $mail->SMTPSecure = $this->encryption;
+            $mailer->SMTPSecure = $this->encryption;
         }
 
-        $mail->setFrom($this->from, $this->appName);
-        $mail->addAddress($toEmail);
-        $mail->Subject = $subject;
-        $mail->Body = $bodyText;
+        $mailer->setFrom($this->from, $this->appName);
+        $mailer->addAddress($toEmail);
+        $mailer->Subject = $mail['subject'];
+        $mailer->isHTML(true);
+        $mailer->Body = $mail['html'];
+        $mailer->AltBody = $mail['text'];
+        if (is_file($this->logoPath())) {
+            // Embedded (cid:logo): SVG is not shown by most clients, a remote image is blocked by many.
+            $mailer->addEmbeddedImage($this->logoPath(), 'logo', 'ytan.png', PHPMailer::ENCODING_BASE64, 'image/png');
+        }
 
-        return $mail;
+        return $mailer;
     }
 }

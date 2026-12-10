@@ -50,6 +50,9 @@ final class AuthController extends BaseController
             throw $e;
         }
         $this->throttle->clear(RequestThrottle::LOGIN, $username);
+        if (isset($issued['user']['id'])) {
+            $this->users->setLocale((int) $issued['user']['id'], $this->mail->requestLocale());
+        }
 
         return $this->json($response, $issued);
     }
@@ -71,6 +74,9 @@ final class AuthController extends BaseController
         if ($user === null) {
             throw new UnauthorizedException();
         }
+        // Every page load of a signed-in user comes through here: remember
+        // the language they use, for mails somebody else triggers.
+        $this->users->setLocale((int) $user['id'], $this->mail->requestLocale());
 
         $data = $this->authService->claimsFor($user);
 
@@ -138,7 +144,8 @@ final class AuthController extends BaseController
             $token = $this->users->createToken((int) $user['id'], 'reset', 3600);
             $link = $this->appUrl . '/set-password?token=' . $token;
             try {
-                $this->mail->sendPasswordReset($user['email'], $link);
+                // Request locale: whoever asks sees YTAN in that language right now.
+                $this->mail->sendPasswordReset($user['email'], MailService::greetingName($user), $link);
             } catch (\Throwable $e) {
                 // Swallowed deliberately: surfacing a mail-delivery failure
                 // here (e.g. a 500) would let an attacker distinguish

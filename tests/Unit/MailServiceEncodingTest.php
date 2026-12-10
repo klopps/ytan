@@ -34,7 +34,7 @@ final class MailServiceEncodingTest extends TestCase
         // private/protected methods directly.
         $method = new ReflectionMethod(MailService::class, 'buildMailer');
 
-        return $method->invoke($this->mailService, $toEmail, $subject, $bodyText);
+        return $method->invoke($this->mailService, $toEmail, ['subject' => $subject, 'html' => "<p>$bodyText</p>", 'text' => $bodyText]);
     }
 
     public function testCharSetIsUtf8(): void

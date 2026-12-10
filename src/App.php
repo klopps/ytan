@@ -119,7 +119,11 @@ final class App
             $_ENV['MAIL_PASSWORD'] ?? '',
             $_ENV['MAIL_FROM'] ?? '',
             $_ENV['MAIL_ENCRYPTION'] ?? 'tls',
-            $appName
+            $appName,
+            $appUrl,
+            $rootDir,
+            $locale,
+            $supportedLocales
         );
         $authService = new AuthService(
             $userRepository,

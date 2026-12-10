@@ -33,9 +33,16 @@ final class TourNotificationService
     public function notifyRouteChanged(array $affectedTours, array $route): void
     {
         foreach ($affectedTours as $tour) {
-            $this->notifyOwner($tour, function (string $email) use ($tour, $route) {
-                $link = $this->appUrl . '/#tour=' . $tour['id'];
-                $this->mail->sendTourRouteChanged($email, $tour['name'], $route['name'], $link);
+            $this->notifyOwner($tour, function (array $owner) use ($tour, $route) {
+                $link = $this->appUrl . '/?tour=' . $tour['id'];
+                $this->mail->sendTourRouteChanged(
+                    $owner['email'],
+                    MailService::greetingName($owner),
+                    $tour['name'],
+                    $route['name'],
+                    $link,
+                    MailService::recipientLocale($owner)
+                );
             });
         }
     }
@@ -46,8 +53,14 @@ final class TourNotificationService
     public function notifyRouteDeleted(array $affectedTours, array $route): void
     {
         foreach ($affectedTours as $tour) {
-            $this->notifyOwner($tour, function (string $email) use ($tour, $route) {
-                $this->mail->sendTourRouteDeleted($email, $tour['name'], $route['name']);
+            $this->notifyOwner($tour, function (array $owner) use ($tour, $route) {
+                $this->mail->sendTourRouteDeleted(
+                    $owner['email'],
+                    MailService::greetingName($owner),
+                    $tour['name'],
+                    $route['name'],
+                    MailService::recipientLocale($owner)
+                );
             });
         }
     }
@@ -60,7 +73,12 @@ final class TourNotificationService
         }
 
         try {
-            $this->mail->sendRouteAutoUnpublished($owner['email'], $route['name']);
+            $this->mail->sendRouteAutoUnpublished(
+                $owner['email'],
+                MailService::greetingName($owner),
+                $route['name'],
+                MailService::recipientLocale($owner)
+            );
         } catch (Throwable $e) {
             error_log('sendRouteAutoUnpublished() failed: ' . $e->getMessage());
         }
@@ -74,7 +92,7 @@ final class TourNotificationService
         }
 
         try {
-            $send($owner['email']);
+            $send($owner);
         } catch (Throwable $e) {
             error_log('Tour notification failed: ' . $e->getMessage());
         }

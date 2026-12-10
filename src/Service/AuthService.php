@@ -164,7 +164,7 @@ final class AuthService
 
             $token = $this->users->createToken($userId, 'email_change', 3600, $email);
             $link = $this->appUrl . '/confirm-email?token=' . $token;
-            $this->mail->sendEmailChangeConfirmation($email, $link);
+            $this->mail->sendEmailChangeConfirmation($email, MailService::greetingName($user), $link);
 
             $emailChangePending = true;
             $pendingEmail = $email;
