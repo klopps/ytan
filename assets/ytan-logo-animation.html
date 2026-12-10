@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YTAN Logo</title>
+<style>
+  :root { --fg:#111; }
+  * { box-sizing:border-box; }
+  html, body { height:100%; margin:0; }
+  body { background:transparent; color:var(--fg); }
+  main { height:100%; display:grid; place-items:center; padding:2%; }
+  .logo { width:100%; max-height:100%; height:auto; display:block; overflow:visible; cursor:pointer; }
+  .logo path.ink { fill:currentColor; }
+
+  /* Hoehenlinien */
+  .r0, .r1 { opacity:0; }
+
+  /* 1. Ein Punkt erscheint und wird zur innersten Hoehenlinie vergroessert */
+  .dot { fill:currentColor; transform-box:fill-box; transform-origin:center; transform:scale(0); }
+  @keyframes dotPop {
+    0%   { transform:scale(0); opacity:1; animation-timing-function:ease-out; }
+    25%  { transform:scale(1.25); animation-timing-function:ease-in-out; }
+    36%  { transform:scale(1); opacity:1; animation-timing-function:linear; }
+    66%  { transform:scale(1); opacity:1; animation-timing-function:ease-in; }
+    92%  { transform:scale(1.3); opacity:0; }
+    100% { transform:scale(1.3); opacity:0; }
+  }
+  .play .dot { animation:dotPop .25s linear .65s both; }
+  .r2 { transform-box:fill-box; transform-origin:center; opacity:0; transform:scale(.02); }
+  @keyframes ringGrow {
+    0%   { opacity:0; transform:scale(.02); animation-timing-function:cubic-bezier(.3,.6,.25,1); }
+    10%  { opacity:1; }
+    100% { opacity:1; transform:scale(1); }
+  }
+  .play .r2 { animation:ringGrow .35s linear .75s both; }
+
+  /* 2. Danach erscheinen die mittlere und die aeussere Linie und weiten sich nach aussen */
+  @keyframes expand {
+    0%   { opacity:0; transform:translate(1867.09px,943.22px) scale(0.3) translate(-1867.09px,-943.22px); animation-timing-function:cubic-bezier(.2,.7,.25,1); }
+    20%  { opacity:1; }
+    75%  { transform:translate(1867.09px,943.22px) scale(1.03) translate(-1867.09px,-943.22px); animation-timing-function:ease-in-out; }
+    100% { opacity:1; transform:translate(1867.09px,943.22px) scale(1) translate(-1867.09px,-943.22px); }
+  }
+  .r0, .r1 { transform:translate(1867.09px,943.22px) scale(0.3) translate(-1867.09px,-943.22px); }
+  .play .r1 { animation:expand .3s linear .95s both; }
+  .play .r0 { animation:expand .3s linear 1.05s both; }
+
+  /* Balken blenden waehrend des Wachsens gleichzeitig ein */
+  .bar { opacity:0; }
+  @keyframes fade { from { opacity:0; } to { opacity:1; } }
+  .play .bar { animation:fade .7s ease-out both; }
+
+  /* Balken: Wachstum entlang der Laenge (Start-Zustand und Animation je Balken) */
+  .play .grow { animation-duration:.7s; animation-timing-function:cubic-bezier(.3,.7,.2,1); animation-fill-mode:both; }
+  #g0 { transform:translate(677.230px,1628.936px) rotate(-90.000deg) scale(0.001,1) rotate(90.000deg) translate(-677.230px,-1628.936px); }
+  @keyframes grow0 { from { transform:translate(677.230px,1628.936px) rotate(-90.000deg) scale(0.001,1) rotate(90.000deg) translate(-677.230px,-1628.936px); } to { transform:translate(677.230px,1628.936px) rotate(-90.000deg) scale(1,1) rotate(90.000deg) translate(-677.230px,-1628.936px); } }
+  .play #g0 { animation-name:grow0; }
+  #g1 { transform:translate(677.438px,1615.198px) rotate(-128.564deg) scale(0.001,1) rotate(128.564deg) translate(-677.438px,-1615.198px); }
+  @keyframes grow1 { from { transform:translate(677.438px,1615.198px) rotate(-128.564deg) scale(0.001,1) rotate(128.564deg) translate(-677.438px,-1615.198px); } to { transform:translate(677.438px,1615.198px) rotate(-128.564deg) scale(1,1) rotate(128.564deg) translate(-677.438px,-1615.198px); } }
+  .play #g1 { animation-name:grow1; }
+  #g2 { transform:translate(676.810px,1615.028px) rotate(-51.436deg) scale(0.001,1) rotate(51.436deg) translate(-676.810px,-1615.028px); }
+  @keyframes grow2 { from { transform:translate(676.810px,1615.028px) rotate(-51.436deg) scale(0.001,1) rotate(51.436deg) translate(-676.810px,-1615.028px); } to { transform:translate(676.810px,1615.028px) rotate(-51.436deg) scale(1,1) rotate(51.436deg) translate(-676.810px,-1615.028px); } }
+  .play #g2 { animation-name:grow2; }
+  #g3 { transform:translate(732.955px,1595.536px) rotate(0.000deg) scale(0.001,1) rotate(-0.000deg) translate(-732.955px,-1595.536px); }
+  @keyframes grow3 { from { transform:translate(732.955px,1595.536px) rotate(0.000deg) scale(0.001,1) rotate(-0.000deg) translate(-732.955px,-1595.536px); } to { transform:translate(732.955px,1595.536px) rotate(0.000deg) scale(1,1) rotate(-0.000deg) translate(-732.955px,-1595.536px); } }
+  .play #g3 { animation-name:grow3; }
+  #g4 { transform:translate(751.540px,1628.936px) rotate(-90.000deg) scale(0.001,1) rotate(90.000deg) translate(-751.540px,-1628.936px); }
+  @keyframes grow4 { from { transform:translate(751.540px,1628.936px) rotate(-90.000deg) scale(0.001,1) rotate(90.000deg) translate(-751.540px,-1628.936px); } to { transform:translate(751.540px,1628.936px) rotate(-90.000deg) scale(1,1) rotate(90.000deg) translate(-751.540px,-1628.936px); } }
+  .play #g4 { animation-name:grow4; }
+  #g5 { transform:translate(801.259px,1629.966px) rotate(-63.051deg) scale(0.001,1) rotate(63.051deg) translate(-801.259px,-1629.966px); }
+  @keyframes grow5 { from { transform:translate(801.259px,1629.966px) rotate(-63.051deg) scale(0.001,1) rotate(63.051deg) translate(-801.259px,-1629.966px); } to { transform:translate(801.259px,1629.966px) rotate(-63.051deg) scale(1,1) rotate(63.051deg) translate(-801.259px,-1629.966px); } }
+  .play #g5 { animation-name:grow5; }
+  #g6 { transform:translate(839.003px,1629.863px) rotate(-116.949deg) scale(0.001,1) rotate(116.949deg) translate(-839.003px,-1629.863px); }
+  @keyframes grow6 { from { transform:translate(839.003px,1629.863px) rotate(-116.949deg) scale(0.001,1) rotate(116.949deg) translate(-839.003px,-1629.863px); } to { transform:translate(839.003px,1629.863px) rotate(-116.949deg) scale(1,1) rotate(116.949deg) translate(-839.003px,-1629.863px); } }
+  .play #g6 { animation-name:grow6; }
+  #g7 { transform:translate(882.573px,1628.936px) rotate(-90.000deg) scale(0.001,1) rotate(90.000deg) translate(-882.573px,-1628.936px); }
+  @keyframes grow7 { from { transform:translate(882.573px,1628.936px) rotate(-90.000deg) scale(0.001,1) rotate(90.000deg) translate(-882.573px,-1628.936px); } to { transform:translate(882.573px,1628.936px) rotate(-90.000deg) scale(1,1) rotate(90.000deg) translate(-882.573px,-1628.936px); } }
+  .play #g7 { animation-name:grow7; }
+  #g8 { transform:translate(912.928px,1628.186px) rotate(-130.903deg) scale(0.001,1) rotate(130.903deg) translate(-912.928px,-1628.186px); }
+  @keyframes grow8 { from { transform:translate(912.928px,1628.186px) rotate(-130.903deg) scale(0.001,1) rotate(130.903deg) translate(-912.928px,-1628.186px); } to { transform:translate(912.928px,1628.186px) rotate(-130.903deg) scale(1,1) rotate(130.903deg) translate(-912.928px,-1628.186px); } }
+  .play #g8 { animation-name:grow8; }
+  #g9 { transform:translate(913.137px,1628.936px) rotate(-90.000deg) scale(0.001,1) rotate(90.000deg) translate(-913.137px,-1628.936px); }
+  @keyframes grow9 { from { transform:translate(913.137px,1628.936px) rotate(-90.000deg) scale(0.001,1) rotate(90.000deg) translate(-913.137px,-1628.936px); } to { transform:translate(913.137px,1628.936px) rotate(-90.000deg) scale(1,1) rotate(90.000deg) translate(-913.137px,-1628.936px); } }
+  .play #g9 { animation-name:grow9; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .r0, .r1 { opacity:1 !important; transform:none !important; animation:none !important; }
+    .r2 { opacity:1 !important; transform:none !important; animation:none !important; }
+    .dot { display:none !important; }
+    .grow { transform:none !important; animation:none !important; }
+    .bar { opacity:1 !important; animation:none !important; }
+  }
+
+</style>
+</head>
+<body>
+<main>
+<svg class="logo play" id="logo" viewBox="0 0 944.88191 608.17488" role="img" aria-label="YTAN Logo">
+<defs>
+<clipPath id="c0"><rect x="670" y="1614.8" width="15" height="15.5"/></clipPath>
+<clipPath id="gc0"><polygon class="grow" id="g0" points="737.230,1628.936 617.230,1628.936 617.230,1614.500 737.230,1614.500"/></clipPath>
+<clipPath id="c1"><rect x="650" y="1590" width="27.33" height="24.9"/></clipPath>
+<clipPath id="gc1"><polygon class="grow" id="g1" points="724.352,1577.794 630.523,1652.601 611.778,1629.089 705.607,1554.282"/></clipPath>
+<clipPath id="c2"><rect x="677.13" y="1590" width="28" height="24.9"/></clipPath>
+<clipPath id="gc2"><polygon class="grow" id="g2" points="723.724,1652.432 629.895,1577.625 648.640,1554.113 742.470,1628.919"/></clipPath>
+<clipPath id="c3"><rect x="730" y="1590" width="43" height="6.436"/></clipPath>
+<clipPath id="gc3"><polygon class="grow" id="g3" points="732.955,1655.536 732.955,1535.536 770.155,1535.536 770.155,1655.536"/></clipPath>
+<clipPath id="c4"><rect x="745" y="1596.336" width="13" height="34"/></clipPath>
+<clipPath id="gc4"><polygon class="grow" id="g4" points="811.540,1628.936 691.540,1628.936 691.540,1596.036 811.540,1596.036"/></clipPath>
+<clipPath id="c5"><rect x="795" y="1590" width="25.13" height="42"/></clipPath>
+<clipPath id="gc5"><polygon class="grow" id="g5" points="854.744,1657.158 747.774,1602.774 766.746,1565.459 873.715,1619.842"/></clipPath>
+<clipPath id="c6"><rect x="819.93" y="1590" width="25" height="42"/></clipPath>
+<clipPath id="gc6"><polygon class="grow" id="g6" points="892.488,1602.672 785.518,1657.055 766.547,1619.740 873.516,1565.356"/></clipPath>
+<clipPath id="c7"><rect x="875" y="1590" width="8.96" height="42"/></clipPath>
+<clipPath id="gc7"><polygon class="grow" id="g7" points="942.573,1628.936 822.573,1628.936 822.573,1592.636 942.573,1592.636"/></clipPath>
+<clipPath id="c8"><rect x="883.75" y="1590" width="28.2" height="42"/></clipPath>
+<clipPath id="gc8"><polygon class="grow" id="g8" points="958.277,1588.899 867.579,1667.473 837.427,1632.669 928.126,1554.096"/></clipPath>
+<clipPath id="c9"><rect x="911.75" y="1590" width="10" height="42"/></clipPath>
+<clipPath id="gc9"><polygon class="grow" id="g9" points="973.137,1628.936 853.137,1628.936 853.137,1592.636 973.137,1592.636"/></clipPath>
+</defs>
+<g transform="matrix(0.36246278,0,0,0.36246278,-182.01409,-143.99614)">
+<g class="r0"><g transform="matrix(1.477851,0,0,1.477851,-420.46982,-1546.9655)"><g transform="matrix(1.29461,0,0,1.29461,-140.13155,-1439.3018)"><path class="ink" d="m 1137.969,2661.387 c -50.006,-8.079 -83.536,-22.748 -131.861,-57.814 -43.134,-31.3 -66.95,-44.162 -105.575,-56.904 -29.978,-9.89 -60.648,-16.378 -116.343,-24.662 -51.786,-7.702 -78.299,-13.191 -100.348,-20.696 -29.233,-9.951 -47.882,-20.479 -64.269,-36.106 -19.341,-18.442 -28.497,-38.585 -28.497,-62.236 0,-21.27 9.104,-42.455 25.334,-61.467 23.738,-27.805 62.82,-51.025 110.112,-62.916 21.529,-5.413 49.21,-8.882 85.642,-10.688 105.947,-5.252 126.139,-7.698 165.889,-20.58 24.037,-7.79 46.161,-19.151 85.986,-44.03 90.128,-56.302 146.043,-75.481 218.406,-75.318 37.392,0.084 61.549,3.983 95.94,15.475 41.875,13.993 79.046,35.952 125.492,74.262 69.001,56.914 98.41,70.296 214.327,97.974 120.19,28.697 164.568,47.655 201.81,85.173 11.623,11.709 17.712,19.625 21.889,28.191 28.907,59.281 -0.055,123.306 -70.27,153.686 -16.814,7.275 -41.084,14.684 -57.274,17.494 -32.18,5.585 -40.333,5.941 -154.84,6.135 -78.266,0.133 -121.936,0.856 -134.69,2.267 -71.391,7.904 -87.054,10.772 -203.551,37.191 -62.195,14.104 -82.011,16.797 -128.309,17.522 -28.585,0.446 -43.566,-0.106 -55,-1.953 z m 1.389,-8.6 c 11.116,1.796 25.683,2.277 53.474,1.842 45.654,-0.714 65.19,-3.399 126.519,-17.307 117.05,-26.544 132.79,-29.412 204.519,-37.353 12.844,-1.422 56.819,-2.187 135.635,-2.32 113.414,-0.192 121.491,-0.475 153.364,-6.007 15.635,-2.713 39.068,-9.881 55.305,-16.906 64.997,-28.122 92.658,-86.997 65.899,-141.873 -3.844,-7.884 -9.544,-15.095 -20.241,-25.872 -36.437,-36.706 -80.062,-54.761 -197.651,-82.837 -117.85,-28.139 -147.696,-41.864 -217.847,-99.727 -45.433,-37.474 -81.748,-59.032 -122.71,-72.72 -33.408,-11.163 -56.876,-14.944 -93.199,-15.026 -70.855,-0.16 -125.52,18.866 -213.77,73.995 -40.703,25.427 -63.35,36.967 -87.917,44.929 -40.293,13.058 -60.746,15.67 -168.143,20.994 -35.71,1.77 -62.847,5.13 -83.949,10.435 -45.318,11.395 -82.864,33.48 -105.611,60.125 -14.76,17.288 -23.248,36.467 -23.248,55.81 0,21.282 8.394,39.336 25.798,55.932 15.555,14.833 33.316,24.718 61.064,34.163 21.712,7.39 47.829,12.742 98.822,20.327 56.392,8.387 87.438,14.992 117.791,25.005 39.488,13.028 63.864,26.127 107.962,58.126 46.971,34.083 79.53,48.413 128.134,56.265 z"/></g></g></g>
+<g class="r1"><g transform="matrix(1.477851,0,0,1.477851,-420.46982,-1546.9655)"><g transform="matrix(1.29461,0,0,1.29461,-140.13155,-1439.3018)"><path class="ink" d="m 1196.684,2589.828 c -37.761,-3.974 -68.178,-16.395 -112.131,-46.044 -58.378,-39.379 -94.089,-51.278 -190.953,-63.979 -52.457,-6.877 -90.098,-16.432 -108.616,-27.285 -21.643,-12.683 -32.34,-28.642 -32.509,-47.208 -0.142,-15.556 7.822,-29.653 23.189,-41.228 14.503,-10.924 35.77,-19.653 62.818,-25.245 19.925,-4.119 43.668,-6.294 97.661,-8.869 84.255,-4.019 113.36,-12.958 183.003,-56.25 62.351,-38.76 112.248,-55.69 163.262,-55.69 63.421,0 115.484,22.91 177.697,78.623 44.366,39.731 78.093,56.057 164.342,79.955 68.201,18.897 102.012,33.56 122.901,52.7 14.094,12.915 20.219,24.703 21.228,40.134 2.287,34.978 -26.175,60.798 -83.227,72.433 -17.696,3.609 -25.576,4.032 -108.422,5.207 -109.749,1.556 -126.599,3.389 -218.647,23.867 -88.707,19.735 -119.703,23.288 -161.596,18.879 z m 0.911,-8.663 c 41.172,4.332 71.615,0.675 158.793,-18.719 92.794,-20.644 109.778,-22.506 220.415,-24.074 81.607,-1.157 89.374,-1.478 106.805,-5.033 51.264,-10.455 78.33,-31.899 76.275,-63.329 -0.864,-13.226 -6.34,-23.209 -18.42,-34.279 -20.256,-18.561 -53.206,-32.403 -119.342,-50.728 -88.122,-24.417 -122.498,-41.267 -167.828,-81.861 -60.223,-53.931 -110.491,-76.4 -171.885,-76.4 -49.601,0 -98.038,16.69 -158.663,54.376 -71.237,44.283 -101.003,53.442 -187.187,57.553 -53.245,2.54 -76.663,4.637 -96.312,8.699 -25.525,5.277 -45.655,13.364 -59.341,23.672 -12.822,9.659 -19.838,21.211 -19.719,34.191 0.143,15.792 9.793,28.983 28.203,39.772 17.948,10.518 54.501,19.497 105.343,26.163 98.786,12.952 135.156,25.234 194.693,65.394 42.426,28.619 71.721,40.767 108.17,44.603 z"/></g></g></g>
+<g class="r2"><g transform="matrix(1.477851,0,0,1.477851,-420.46982,-1546.9655)"><g transform="matrix(1.29461,0,0,1.29461,-140.13155,-1439.3018)"><circle class="dot" cx="1303.89" cy="2413.31" r="9.0"/><path class="ink" d="m 1353.963,2485.604 c -32.14,-5.912 -49.544,-7.478 -83.103,-7.478 -25.009,0 -41.221,-0.856 -50.207,-2.575 -36.298,-6.945 -54.516,-24.224 -54.476,-49.37 0.036,-23.749 19.779,-43.989 51.568,-51.354 14.093,-3.266 24.033,-7.636 38.256,-16.76 17.607,-11.295 31.222,-16.113 48.516,-17.31 26.615,-1.843 48.575,6.891 71.963,28.968 8.387,7.917 21.831,18.178 31.858,24.317 26.793,16.404 34.76,29.237 33.035,50.039 -1.405,16.939 -11.804,29.02 -33.595,37.525 -7.356,2.871 -14.626,4.008 -29.673,4.386 -10.82,0.271 -21.683,0.064 -24.142,-0.388 z m 1.576,-8.567 c 2.276,0.418 12.333,0.497 22.347,0.246 13.541,-0.339 20.105,-1.208 26.725,-3.792 17.819,-6.955 26.932,-16.278 28.081,-30.13 1.464,-17.656 -6.162,-27.966 -28.903,-41.889 -10.478,-6.416 -24.525,-17.139 -33.289,-25.413 -21.282,-20.089 -41.163,-28.288 -65.381,-26.612 -15.844,1.097 -28.284,5.605 -44.415,15.952 -15.234,9.773 -25.897,14.416 -40.993,17.914 -27.095,6.278 -44.792,22.639 -44.822,42.882 -0.035,21.392 16.522,34.892 47.401,40.8 8.693,1.663 24.378,2.42 48.57,2.42 34.195,0 51.929,1.597 84.679,7.622 z"/></g></g></g>
+<g class="bar" transform="matrix(7.598272,0,0,7.598272,-4568.9908,-11949.617)"><g transform="matrix(1.324305,0,0,1.324305,-203.45982,-311.08451)"><g clip-path="url(#gc0)"><path class="ink" clip-path="url(#c0)" d="m 675.105,1628.636 v -13.75 l -17.5,-21.95 h 5.2 l 14.668,18.52 14.482,-18.52 h 4.9 l -17.5,21.95 v 13.75 z"/></g></g></g>
+<g class="bar" transform="matrix(7.598272,0,0,7.598272,-4568.9908,-11949.617)"><g transform="matrix(1.324305,0,0,1.324305,-203.45982,-311.08451)"><g clip-path="url(#gc1)"><path class="ink" clip-path="url(#c1)" d="m 675.105,1628.636 v -13.75 l -17.5,-21.95 h 5.2 l 14.668,18.52 14.482,-18.52 h 4.9 l -17.5,21.95 v 13.75 z"/></g></g></g>
+<g class="bar" transform="matrix(7.598272,0,0,7.598272,-4568.9908,-11949.617)"><g transform="matrix(1.324305,0,0,1.324305,-203.45982,-311.08451)"><g clip-path="url(#gc2)"><path class="ink" clip-path="url(#c2)" d="m 675.105,1628.636 v -13.75 l -17.5,-21.95 h 5.2 l 14.668,18.52 14.482,-18.52 h 4.9 l -17.5,21.95 v 13.75 z"/></g></g></g>
+<g class="bar" transform="matrix(7.598272,0,0,7.598272,-4568.9908,-11949.617)"><g transform="matrix(1.324305,0,0,1.324305,-203.45982,-311.08451)"><g clip-path="url(#gc3)"><path class="ink" clip-path="url(#c3)" d="m 749.455,1628.636 v -32.25 h -16.2 v -3.45 h 36.6 v 3.45 h -16.15 v 32.25 z"/></g></g></g>
+<g class="bar" transform="matrix(7.598272,0,0,7.598272,-4568.9908,-11949.617)"><g transform="matrix(1.324305,0,0,1.324305,-203.45982,-311.08451)"><g clip-path="url(#gc4)"><path class="ink" clip-path="url(#c4)" d="m 749.455,1628.636 v -32.25 h -16.2 v -3.45 h 36.6 v 3.45 h -16.15 v 32.25 z"/></g></g></g>
+<g class="bar" transform="matrix(7.598272,0,0,7.598272,-4568.9908,-11949.617)"><g transform="matrix(1.324305,0,0,1.324305,-203.45982,-311.08451)"><g clip-path="url(#gc5)"><path class="ink" clip-path="url(#c5)" d="m 799.305,1628.636 18.15,-35.7 h 5.15 l 18.15,35.7 h -4.75 l -16.129,-32.306 -16.271,32.306 z"/></g></g></g>
+<g class="bar" transform="matrix(7.598272,0,0,7.598272,-4568.9908,-11949.617)"><g transform="matrix(1.324305,0,0,1.324305,-203.45982,-311.08451)"><g clip-path="url(#gc6)"><path class="ink" clip-path="url(#c6)" d="m 799.305,1628.636 18.15,-35.7 h 5.15 l 18.15,35.7 h -4.75 l -16.129,-32.306 -16.271,32.306 z"/></g></g></g>
+<g class="bar" transform="matrix(7.598272,0,0,7.598272,-4568.9908,-11949.617)"><g transform="matrix(1.324305,0,0,1.324305,-203.45982,-311.08451)"><g clip-path="url(#gc7)"><path class="ink" clip-path="url(#c7)" d="m 879.905,1628.636 v -35.7 h 5.25 l 26.7,30.815 v -30.815 h 3.95 v 35.7 h -5.25 l -26.7,-30.823 v 30.823 z"/></g></g></g>
+<g class="bar" transform="matrix(7.598272,0,0,7.598272,-4568.9908,-11949.617)"><g transform="matrix(1.324305,0,0,1.324305,-203.45982,-311.08451)"><g clip-path="url(#gc8)"><path class="ink" clip-path="url(#c8)" d="m 879.905,1628.636 v -35.7 h 5.25 l 26.7,30.815 v -30.815 h 3.95 v 35.7 h -5.25 l -26.7,-30.823 v 30.823 z"/></g></g></g>
+<g class="bar" transform="matrix(7.598272,0,0,7.598272,-4568.9908,-11949.617)"><g transform="matrix(1.324305,0,0,1.324305,-203.45982,-311.08451)"><g clip-path="url(#gc9)"><path class="ink" clip-path="url(#c9)" d="m 879.905,1628.636 v -35.7 h 5.25 l 26.7,30.815 v -30.815 h 3.95 v 35.7 h -5.25 l -26.7,-30.823 v 30.823 z"/></g></g></g>
+</g>
+</svg>
+</main>
+<script>
+  var logo = document.getElementById('logo');
+  var grows = Array.prototype.slice.call(document.querySelectorAll('.grow'));
+  var bars = Array.prototype.slice.call(document.querySelectorAll('.bar'));
+  // Zufaellige Reihenfolge und Dauer der Balken, bei jedem Abspielen neu
+  function shuffle() {
+    var idx = grows.map(function (_, i) { return i; });
+    for (var i = idx.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1)), t = idx[i]; idx[i] = idx[j]; idx[j] = t;
+    }
+    idx.forEach(function (b, k) {
+      var delay = (0.05 + k * 0.035).toFixed(2) + 's';
+      var dur = (0.25 + Math.random() * 0.12).toFixed(2) + 's';
+      [grows[b], bars[b]].forEach(function (el) {
+        el.style.animationDelay = delay;
+        el.style.animationDuration = dur;
+      });
+    });
+  }
+  var doneTimer;
+  function start() {
+    shuffle();
+    clearTimeout(doneTimer);
+    doneTimer = setTimeout(function () { logo.classList.add('done'); }, 1700);
+  }
+  function replay() {
+    logo.classList.remove('done');
+    logo.classList.remove('play');
+    void logo.getBoundingClientRect();
+    logo.classList.add('play');
+    start();
+  }
+  // Farbe per URL: ?color=%23ffffff
+  var c = new URLSearchParams(location.search).get('color');
+  if (c) document.documentElement.style.setProperty('--fg', c);
+  start();
+  logo.addEventListener('click', replay);
+</script>
+</body>
+</html>
