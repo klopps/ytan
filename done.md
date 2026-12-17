@@ -1,5 +1,15 @@
 # Erledigt
 
+## Winddaten veraltet: neues Adress- und Gitterschema des DWD
+
+~~Die Winddaten auf PROD sind veraltet. Meldung aus dem Log: 2026-12-03 19:05:11 WARNING no complete ICON run found for the regions~~
+
+Gelöst (2026-12-17): Der DWD hat das alte Adressschema der ICON-Dateien nach dem 30.11.2026 abgeschaltet (Newsletter vom 02.09. und 25.11.2026). Jede alte Adresse antwortet mit 404, und das heißt für den Job „Lauf noch nicht da“. Deshalb stand im Log nur „no complete ICON run found“, und das Manifest blieb auf dem Stand vom 2026-12-03.
+
+`dwd.py` bildet jetzt die neuen Adressen (`nwp/v1/m/{Modell}/p/{Variable}/r/{Lauf}/s/PT…H00M.grib2`, ohne bz2). Die regelmäßigen Lat/Lon-Dateien von ICON-D2 und ICON-EU gibt es nicht mehr, nur noch das native Dreiecksgitter. `icon_global.py` ist deshalb zu `icon_grid.py` verallgemeinert: Für jedes der drei Modelle baut der Job einmalig einen Index „nächste Zelle“ aus den CLAT/CLON-Dateien (`storage/wind/icon-{d2,eu,global}-index.npy`) und rechnet jedes Feld auf das frühere Raster um. Blöcke, Manifest und Frontend sind unverändert. Punkte außerhalb des D2-Gebiets bleiben leer, und `grib2.decode_unstructured()` versteht die Bitmap der D2-Dateien. Die Index-Dateien sind vom Hochladen durch die YTAN-Worker ausgenommen (`icon-*-index.npy`).
+
+Geprüft mit einem echten Lauf gegen den DWD (26 Stunden, drei Modelle, mit Böen): 22 s, 458 MB geladen. Die Modelle stimmen untereinander überein (EU/global Korrelation 0,99, D2/EU 0,93–0,97, Bias höchstens 0,05 m/s). Tests in `tools/wind/tests/test_wind.py` angepasst und ergänzt (Adressen, Verzeichnisliste, Bitmap, Gitterumrechnung, Index-Zwischenspeicher).
+
 ## E-Mails verbessern
 
 ~~E-Mails die YTAN versendet sollen je nach User oder Kontext in der passenden Sprache verfasst sein. Außerdem sollen die E-Mails grafisch ansprechend gestaltet werden und das YTAN-Logo enthalten. Orientiere dich an der Umsetzung im Projekt dailyTask.~~

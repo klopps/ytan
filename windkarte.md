@@ -21,10 +21,11 @@ Beide Modelle kommen vom DWD (opendata.dwd.de, frei, Quellenangabe "Deutscher We
 | ICON-D2 | 0,02°, 1215 × 746 | 43,18–58,08° N, −3,94–20,34° O | alle 3 h | 0–48 h stündlich | ~1,04 MB (bz2) | ~45–80 min |
 | ICON-EU | 0,0625°, 1377 × 657 | 29,5–70,5° N, −23,5–62,5° O | alle 3 h | 00/06/12/18: 0–78 h stündlich, dann 3-stündlich bis 120 h (93 Dateien); übrige Läufe 0–51 h (52 Dateien) | ~1,1 MB (bz2) | ~2 h 45 min |
 
-Dateinamen (regelmäßig, der Job bildet sie selbst):
+Dateinamen (regelmäßig, der Job bildet sie selbst), seit Dezember 2026:
 
-- `https://opendata.dwd.de/weather/nwp/icon-d2/grib/HH/u_10m/icon-d2_germany_regular-lat-lon_single-level_YYYYMMDDHH_SSS_2d_u_10m.grib2.bz2`
-- `https://opendata.dwd.de/weather/nwp/icon-eu/grib/HH/u_10m/icon-eu_europe_regular-lat-lon_single-level_YYYYMMDDHH_SSS_U_10M.grib2.bz2`
+- `https://opendata.dwd.de/weather/nwp/v1/m/{icon-d2|icon-eu|icon}/p/U_10M/r/YYYY-MM-DDTHH%3A00/s/PT012H00M.grib2`
+
+**Umstellung beim DWD (2026-12-01):** Das alte Schema (`nwp/icon-d2/grib/HH/…regular-lat-lon….grib2.bz2`) ist abgeschaltet. Alle Modelle gibt es nur noch auf dem nativen Dreiecksgitter und nicht mehr bz2-komprimiert (D2 ~0,8 MB, EU ~1,0 MB, global ~3,9 MB je Feld). Der Job rechnet sie per nächster Zelle auf die in der Tabelle genannten Raster um (`icon_grid.py`), alles Weitere ist gleich geblieben. ICON-EU liefert jetzt auch nach +78 h jede Stunde; der Job nimmt dort weiterhin nur jede dritte.
 
 **Lücke:** ICON-EU endet bei 70,5° N und −23,5° O. Nördlich davon (Nordkap, Norwegen `no` bis 71,2°, Russland `ru` bis 72°) und im äußersten Westen Islands (`is` ab −24,6°) gibt es keine Daten. Diese Randstreifen bleiben vorerst leer (Entscheidung 2026-10-18).
 

@@ -15,7 +15,6 @@ manifest can still load its blocks.
 
 from __future__ import annotations
 
-import bz2
 import json
 import logging
 import os
@@ -27,7 +26,7 @@ from datetime import datetime, timedelta, timezone
 
 import numpy as np
 
-from . import arome, blocks, dwd, grib2, icon_global, meps
+from . import arome, blocks, dwd, grib2, icon_grid, meps
 from .settings import WindSettings
 from ytanjob import directory_size, write_json_atomic  # tools/ytanjob.py (path set in __init__.py)
 
@@ -94,7 +93,7 @@ class Job:
         self.runs_dir = os.path.join(storage, "runs")
         os.makedirs(self.runs_dir, exist_ok=True)
         self.stats = {"bytes_downloaded": 0, "files": 0}
-        self.gl_index = None  # regridding index of ICON global, loaded when a run needs it
+        self.indexes: dict[str, np.ndarray] = {}  # regridding index per ICON model key, loaded for the models of the plan
         self.meps_source: meps.Source | None = None  # set by _run when the plan has a MEPS run
         self.arome_source: arome.Source | None = None
         self.source_stats: dict[str, dict] = {"meps": {}, "arome": {}}  # download per extra source (status.json)
@@ -160,9 +159,7 @@ class Job:
         data = dwd.http_get(model.url(run, step, var))
         self.stats["bytes_downloaded"] += len(data)
         self.stats["files"] += 1
-        if model.key == "gl":
-            return icon_global.to_field(grib2.decode_unstructured(bz2.decompress(data)), self.gl_index)
-        return grib2.decode_bz2(data)
+        return icon_grid.to_field(model, grib2.decode_unstructured(data), self.indexes[model.key])
 
     def fetch_channels(self, model: dwd.Model, run: datetime, step: int) -> list[grib2.Field]:
         fields = [self.fetch_field(model, run, step, v) for v in VAR_UV]
@@ -291,8 +288,9 @@ class Job:
             shutil.rmtree(p, ignore_errors=True)
         os.makedirs(tmp)
 
-        if plan.gl_run:
-            self.gl_index = icon_global.load_index(self.storage)
+        for model, run in ((dwd.ICON_EU, plan.eu_run), (dwd.ICON_D2, plan.d2_run), (dwd.ICON_GLOBAL, plan.gl_run)):
+            if run:
+                self.indexes[model.key] = icon_grid.load_index(self.storage, model)
         l1 = blocks.block_points(blocks.L1, WORLD_AREA if plan.gl_run else EU_AREA, self.s.padded_regions())
         l2 = blocks.block_points(blocks.L2, D2_AREA, self.s.padded_regions()) if plan.d2_run else []
         self.meps_source = None

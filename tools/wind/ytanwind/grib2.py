@@ -1,17 +1,16 @@
-"""Minimal GRIB2 reader for the DWD ICON files (regular lat/lon grid, one field per file).
+"""Minimal GRIB2 reader for the DWD's ICON and Météo-France's AROME files (one field per file).
 
 Why not eccodes: it has no Windows wheel and pygrib has none at all. The
-DWD files use only what is handled here, anything else is refused loudly:
+files use only what is handled here, anything else is refused loudly:
 
-  grid template 3.0 (regular lat/lon), scanning mode 0 or 64
-  (and 3.101, ICON's icosahedral grid, through decode_unstructured())
-  packing 5.0 (simple, ICON-D2) and 5.42 (CCSDS/AEC, ICON-EU), <= 16 bit
+  grid template 3.101 (ICON's icosahedral grid) through decode_unstructured()
+  grid template 3.0 (regular lat/lon, AROME), scanning mode 0 or 64, through decode()
+  packing 5.0 (simple) and 5.42 (CCSDS/AEC, ICON, <= 16 bit)
   bitmap section 6 (indicator 0 = present, 255 = none)
 """
 
 from __future__ import annotations
 
-import bz2
 import struct
 from dataclasses import dataclass
 
@@ -106,6 +105,23 @@ def _unpack(s5: bytes, s7: bytes, max_points: int) -> np.ndarray:
     return values
 
 
+def _spread(values: np.ndarray, s6: bytes, points: int) -> np.ndarray:
+    """Data points -> grid points with the bitmap section: NaN where the bitmap says "no value"."""
+    indicator = s6[5]
+    if indicator == 255:
+        if len(values) != points:
+            raise Grib2Error("no bitmap but fewer data points than grid points")
+        return values
+    if indicator != 0:
+        raise Grib2Error("bitmap indicator %d not supported" % indicator)
+    present = np.unpackbits(np.frombuffer(s6, np.uint8, offset=6))[:points].astype(bool)
+    if int(present.sum()) != len(values):
+        raise Grib2Error("bitmap does not match the number of data points")
+    full = np.full(points, np.nan, np.float32)
+    full[present] = values
+    return full
+
+
 def decode(b: bytes) -> Field:
     sec = _sections(b)
     for n in (3, 5, 6, 7):
@@ -125,23 +141,7 @@ def decode(b: bytes) -> Field:
     if lo1 > 180:
         lo1 -= 360
 
-    values = _unpack(s5, s7, ni * nj)
-    npts = len(values)
-
-    indicator = s6[5]
-    if indicator == 255:
-        if npts != ni * nj:
-            raise Grib2Error("no bitmap but fewer data points than grid points")
-        full = values
-    elif indicator == 0:
-        present = np.unpackbits(np.frombuffer(s6, np.uint8, offset=6))[:ni * nj].astype(bool)
-        if int(present.sum()) != npts:
-            raise Grib2Error("bitmap does not match the number of data points")
-        full = np.full(ni * nj, np.nan, np.float32)
-        full[present] = values
-    else:
-        raise Grib2Error("bitmap indicator %d not supported" % indicator)
-    grid = full.reshape(nj, ni)
+    grid = _spread(_unpack(s5, s7, ni * nj), s6, ni * nj).reshape(nj, ni)
 
     if scan == 0:  # first row = north: make row 0 the south
         grid = grid[::-1]
@@ -151,13 +151,10 @@ def decode(b: bytes) -> Field:
     return Field(np.ascontiguousarray(grid), lat0, lo1, dlat, di)
 
 
-def decode_bz2(compressed: bytes) -> Field:
-    return decode(bz2.decompress(compressed))
-
-
 def decode_unstructured(b: bytes) -> np.ndarray:
     """Values of a field on ICON's icosahedral grid (grid template 3.101): one
-    float32 per cell, no bitmap. Where the cells are is in the CLAT/CLON files."""
+    float32 per cell, NaN where the bitmap says so (ICON-D2's boundary cells).
+    Where the cells are is in the CLAT/CLON files."""
     sec = _sections(b)
     for n in (3, 5, 6, 7):
         if n not in sec:
@@ -165,10 +162,5 @@ def decode_unstructured(b: bytes) -> np.ndarray:
     tpl = struct.unpack(">H", sec[3][12:14])[0]
     if tpl != 101:
         raise Grib2Error("grid template %d, only 3.101 (unstructured) is supported here" % tpl)
-    if sec[6][5] != 255:
-        raise Grib2Error("bitmap on an unstructured grid is not supported")
     npts = struct.unpack(">I", sec[3][6:10])[0]
-    values = _unpack(sec[5], sec[7], npts)
-    if len(values) != npts:
-        raise Grib2Error("no bitmap but fewer data points than grid points")
-    return values
+    return _spread(_unpack(sec[5], sec[7], npts), sec[6], npts)

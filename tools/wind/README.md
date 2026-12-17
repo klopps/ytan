@@ -11,7 +11,7 @@ and decisions: `windkarte.md` in the repo root.
 ```
 wind_job.py               cron entry point (lock, logging)
 ytanwind/grib2.py         GRIB2 reader (simple packing 5.0, CCSDS 5.42, bitmap) - no eccodes
-ytanwind/icon_global.py   ICON global's icosahedral grid -> 0.25 degree field (KD tree, index cached)
+ytanwind/icon_grid.py     ICON's triangular grids -> regular fields (nearest cell, KD tree, index cached per model)
 ytanwind/meps.py          MET Norway MEPS (2.5 km) over OPeNDAP: Lambert grid -> 0.02 degree fields, wind rotated to east/north
 ytanwind/arome.py         Météo-France AROME (2.5 km) over the API portal's WCS: one GRIB2 slice per hour and field, API key
 ytanwind/dwd.py           file names, run listings ("is this run complete?"), download
@@ -21,13 +21,23 @@ ytanwind/settings.py      regions + wind settings from storage/radar/config.json
 tests/test_wind.py        python -m unittest discover -s tools/wind/tests
 ```
 
-**ICON global** (`icon_global.py`) is the world-wide fallback, on by default (`wind.world` in
+**Addresses and grids** (`dwd.py`, `icon_grid.py`): files are at
+`https://opendata.dwd.de/weather/nwp/v1/m/{icon-d2|icon-eu|icon}/p/{U_10M|V_10M|VMAX_10M}/r/{YYYY-MM-DDTHH}:00/s/PT{hhh}H00M.grib2`
+(the colon as `%3A`, no bz2). The DWD switched the former scheme (`nwp/icon-d2/grib/HH/...`) off after 2026-11-30 and
+with it the regular lat/lon files: every model is now on its native triangular grid only (grid template 3.101; cells:
+D2 542,040, EU 768,608, global 2,949,120), the cell centres are in the CLAT/CLON files next to the fields. The job
+builds a nearest-cell index per model once (`storage/wind/icon-{d2,eu,global}-index.npy`, ~1-3 s each) and puts every
+field on the former regular grid (0.02 / 0.0625 / 0.25 degrees), so everything after the download is unchanged. Points
+farther than `Grid.max_km` from any cell are outside the model (ICON-D2's domain fills ~85 % of its box), and the
+bitmap of the D2 files leaves out its boundary cells; `blocks.trim_d2()` takes the edge off as before. Measured
+2026-12-17: against each other ICON-EU/global correlate 0.99, D2/EU 0.93-0.97 (bias at most 0.05 m/s), so u/v are
+east/north components. **An unknown address looks like "run not there yet" (404)**: when the log says "no complete ICON run found"
+for more than a few hours, look at the directory in a browser and at the DWD's open data news first.
+
+**ICON global** is the world-wide fallback, on by default (`wind.world` in
 `config.json`, admin checkbox on /admin/wind, migration 049): used only when the area is not completely inside ICON-EU
 and only for the first 72 hours (`job.GLOBAL_MAX_HOURS`); where ICON-EU/D2 have a value they win.
-The DWD publishes it only on the icosahedral grid (grid template 3.101, 2,949,120 cells, ~3.5 MB per
-field - 3x ICON-EU), the cell centres are in the separate CLAT/CLON files. The job builds a nearest-cell
-index to a 0.25 degree grid once (5 s, `storage/wind/icon-global-index.npy`) and regrids every field
-with it. The model runs every 6 hours. Measured 2026-10-19 (72 h, Australia): 528 MB download,
+~3.9 MB per field, 4x ICON-EU. The model runs every 6 hours. Measured 2026-10-19 (72 h, Australia): 528 MB download,
 30 s, 2.5 MB written; Canaries/Morocco (EU + global): 470 MB, 30 s, 5 MB. Compared with ICON-EU over
 Germany: correlation 0.98, bias 0.0 m/s, rmse 0.6 m/s (so the u/v are east/north components).
 If the global files fail for an hour and ICON-EU has the hour, the hour is shown without the fallback.

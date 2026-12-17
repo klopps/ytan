@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import bz2
+import dataclasses
 import gzip
 import io
 import json
@@ -21,7 +21,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from ytanwind import arome, blocks, dwd, grib2, icon_global, meps  # noqa: E402
+from ytanwind import arome, blocks, dwd, grib2, icon_grid, meps  # noqa: E402
 import threading  # noqa: E402
 import time  # noqa: E402
 import wind_job  # noqa: E402
@@ -67,21 +67,45 @@ def make_grib(values: np.ndarray, lat0: float, lon0: float, d: float, packing: s
     return b"GRIB" + b"\x00\x00\x00\x02" + struct.pack(">Q", 16 + len(body)) + body
 
 
-def make_grib_unstructured(values: np.ndarray) -> bytes:
-    """A GRIB2 message on ICON's icosahedral grid (template 3.101), CCSDS packed, no bitmap."""
+def make_grib_unstructured(values: np.ndarray, holes: np.ndarray | None = None) -> bytes:
+    """A GRIB2 message on ICON's icosahedral grid (template 3.101), CCSDS packed, with a bitmap when there are holes."""
     import imagecodecs
     flat = values.reshape(-1).astype(np.float64)
-    ref, e = float(flat.min()), -6
-    x = np.rint((flat - ref) / 2.0 ** e).astype(np.uint16)
+    present = np.ones(flat.size, bool) if holes is None else ~holes
+    packed_vals = flat[present]
+    ref, e = float(packed_vals.min()), -6
+    x = np.rint((packed_vals - ref) / 2.0 ** e).astype(np.uint16)
     data = imagecodecs.aec_encode(x.astype(">u2"), bitspersample=16, flags=14, blocksize=32, rsi=128)
     sign = lambda n: (0x8000 | -n) if n < 0 else n  # noqa: E731
-    s5 = struct.pack(">IBIHfHHBB", 25, 5, flat.size, 42, ref, sign(e), 0, 16, 0) + struct.pack(">BBH", 14, 32, 128)
-    s6 = struct.pack(">IBB", 6, 6, 255)
+    s5 = struct.pack(">IBIHfHHBB", 25, 5, packed_vals.size, 42, ref, sign(e), 0, 16, 0) + struct.pack(">BBH", 14, 32, 128)
+    s6 = struct.pack(">IBB", 6, 6, 255) if holes is None else (
+        struct.pack(">IBB", 6 + (flat.size + 7) // 8, 6, 0) + np.packbits(present).tobytes())
     s7 = struct.pack(">IB", 5 + len(data), 7) + data
     s3 = struct.pack(">IBBIBBH", 31, 3, 0, flat.size, 0, 0, 101) + b"\x01" + b"\x00" * 16
     s1 = struct.pack(">IB", 21, 1) + b"\x00" * 16
     body = s1 + s3 + s5 + s6 + s7 + b"7777"
     return b"GRIB" + b"\x00\x00\x00\x02" + struct.pack(">Q", 16 + len(body)) + body
+
+
+FAKE_CELLS = 1000
+
+
+def fake_index(storage: str, model: dwd.Model) -> np.ndarray:
+    """Stands in for icon_grid.load_index: cells repeat along the grid; ICON-D2 only covers a corner of its box."""
+    grid = icon_grid.GRIDS[model.key]
+    index = (np.arange(grid.rows * grid.cols) % FAKE_CELLS).reshape(grid.rows, grid.cols).astype(np.int32)
+    if model.key == "d2":
+        index[200:, :] = -1
+        index[:, 300:] = -1
+    return index
+
+
+def fake_icon_grids(test: unittest.TestCase) -> None:
+    """ICON fields of FAKE_CELLS cells for the rest of the test."""
+    grids = {k: dataclasses.replace(g, cells=FAKE_CELLS) for k, g in icon_grid.GRIDS.items()}
+    for patch in (mock.patch.object(icon_grid, "GRIDS", grids), mock.patch.object(icon_grid, "load_index", fake_index)):
+        patch.start()
+        test.addCleanup(patch.stop)
 
 
 def ramp(nj: int, ni: int) -> np.ndarray:
@@ -167,9 +191,65 @@ class Grib2Test(unittest.TestCase):
         with self.assertRaises(grib2.Grib2Error):
             grib2.decode(make_grib_unstructured(np.zeros(100, np.float32)))
 
-    def test_bz2_wrapper(self):
-        f = grib2.decode_bz2(bz2.compress(make_grib(ramp(4, 5), 40.0, 5.0, 0.02)))
-        self.assertEqual(f.values.shape, (4, 5))
+    def test_unstructured_bitmap_holes_become_nan(self):
+        v = np.linspace(-12.0, 9.0, 5000).astype(np.float32)
+        holes = np.zeros(5000, bool)
+        holes[10:300] = True
+        out = grib2.decode_unstructured(make_grib_unstructured(v, holes))
+        np.testing.assert_array_equal(np.isnan(out), holes)
+        self.assertLess(float(np.abs(out - v)[~holes].max()), 0.02)
+
+
+class IconGridTest(unittest.TestCase):
+    """Native cells -> regular grid, with a small made-up model: 21 x 31 points of 0.1 degrees at 50 N 5 E."""
+
+    GRID = icon_grid.Grid(0, 50.0, 5.0, 0.1, 21, 31, 10.0, "icon-d2-index.npy")
+
+    def setUp(self):
+        # cell centres a little off the target points; none in the eastern third = outside the model
+        lat, lon = np.meshgrid(50.0 + np.arange(21) * 0.1, 5.0 + np.arange(20) * 0.1, indexing="ij")
+        order = np.random.default_rng(1).permutation(lat.size)
+        self.lat = (lat.reshape(-1) + 0.01)[order].astype(np.float32)
+        self.lon = (lon.reshape(-1) - 0.01)[order].astype(np.float32)
+        self.grid = dataclasses.replace(self.GRID, cells=lat.size)
+        patch = mock.patch.object(icon_grid, "GRIDS", {"d2": self.grid, "gl": self.grid})
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_every_point_takes_its_nearest_cell_and_nothing_outside_the_model(self):
+        index = icon_grid.build_index(self.grid, self.lat, self.lon)
+        f = icon_grid.to_field(dwd.ICON_D2, self.lat * 10 + self.lon, index)
+        self.assertEqual((f.lat0, f.lon0, f.dlat, f.dlon), (50.0, 5.0, 0.1, 0.1))
+        lat, lon = np.meshgrid(50.0 + np.arange(21) * 0.1, 5.0 + np.arange(31) * 0.1, indexing="ij")
+        np.testing.assert_allclose(f.values[:, :20], (lat * 10 + lon)[:, :20], atol=0.11)
+        self.assertTrue(np.isnan(f.values[:, 21:]).all())
+
+    def test_a_field_of_another_grid_is_refused(self):
+        index = icon_grid.build_index(self.grid, self.lat, self.lon)
+        with self.assertRaises(grib2.Grib2Error):
+            icon_grid.to_field(dwd.ICON_D2, np.zeros(7, np.float32), index)
+        with self.assertRaises(grib2.Grib2Error):
+            icon_grid.build_index(self.grid, self.lat[:-1], self.lon[:-1])
+
+    def test_index_is_built_from_the_newest_complete_run_and_then_cached(self):
+        requested = []
+
+        def http(url, timeout=60, tries=3):
+            requested.append(url)
+            if url.endswith("/r/"):
+                return b'<a href="../">../</a><a href="2026-12-17T09%3A00/">x</a><a href="2026-12-17T12%3A00/">x</a>'
+            if "T12%3A00" in url:
+                raise urllib.error.HTTPError(url, 404, "not there yet", {}, io.BytesIO(b""))
+            return make_grib_unstructured(self.lat if "/CLAT/" in url else self.lon)
+
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(dwd, "http_get", http):
+            index = icon_grid.load_index(d, dwd.ICON_D2)
+            self.assertEqual(requested[2], "https://opendata.dwd.de/weather/nwp/v1/m/icon-d2/p/CLAT/r/"
+                                           "2026-12-17T09%3A00/s/PT000H00M.grib2")
+            count = len(requested)
+            np.testing.assert_array_equal(icon_grid.load_index(d, dwd.ICON_D2), index)
+            self.assertEqual(len(requested), count)
+            self.assertEqual(os.listdir(d), ["icon-d2-index.npy"])
 
 
 class BlocksTest(unittest.TestCase):
@@ -282,16 +362,30 @@ class BlocksTest(unittest.TestCase):
 class DwdTest(unittest.TestCase):
     def test_file_names(self):
         run = datetime(2026, 10, 18, 6, tzinfo=timezone.utc)
-        self.assertTrue(dwd.ICON_D2.url(run, 10, "u_10m").endswith(
-            "icon-d2/grib/06/u_10m/icon-d2_germany_regular-lat-lon_single-level_2026101806_010_2d_u_10m.grib2.bz2"))
-        self.assertTrue(dwd.ICON_EU.url(run, 10, "u_10m").endswith(
-            "icon-eu/grib/06/u_10m/icon-eu_europe_regular-lat-lon_single-level_2026101806_010_U_10M.grib2.bz2"))
+        self.assertEqual(dwd.ICON_D2.url(run, 10, "u_10m"),
+                         "https://opendata.dwd.de/weather/nwp/v1/m/icon-d2/p/U_10M/r/2026-10-18T06%3A00/s/PT010H00M.grib2")
+        self.assertEqual(dwd.ICON_EU.url(run, 120, "vmax_10m"),
+                         "https://opendata.dwd.de/weather/nwp/v1/m/icon-eu/p/VMAX_10M/r/2026-10-18T06%3A00/s/PT120H00M.grib2")
+        self.assertIn("/v1/m/icon/p/V_10M/r/", dwd.ICON_GLOBAL.url(run, 1, "v_10m"))
 
-    def test_global_file_names_and_steps(self):
+    def test_listed_steps_come_from_the_directory_and_a_missing_run_has_none(self):
+        run = datetime(2026, 12, 17, 12, tzinfo=timezone.utc)
+        html = (b'<a href="../">../</a><a href="PT000H00M.grib2">PT000H00M.grib2</a>  17-Dec-2026 13:01  1084211\n'
+                b'<a href="PT048H00M.grib2">PT048H00M.grib2</a>')
+        with mock.patch.object(dwd, "http_get", lambda url, **k: html):
+            self.assertEqual(dwd.listed_steps(dwd.ICON_D2, run, "u_10m"), {0, 48})
+
+        def failing(code):
+            def get(url, **k):
+                raise urllib.error.HTTPError(url, code, "x", {}, io.BytesIO(b""))
+            return get
+        with mock.patch.object(dwd, "http_get", failing(404)):
+            self.assertEqual(dwd.listed_steps(dwd.ICON_D2, run, "u_10m"), set())
+        with mock.patch.object(dwd, "http_get", failing(403)), self.assertRaises(urllib.error.HTTPError):
+            dwd.listed_steps(dwd.ICON_D2, run, "u_10m")
+
+    def test_global_steps(self):
         run = datetime(2026, 10, 18, 18, tzinfo=timezone.utc)
-        self.assertEqual(dwd.ICON_GLOBAL.url(run, 24, "u_10m"),
-                         "https://opendata.dwd.de/weather/nwp/icon/grib/18/u_10m/"
-                         "icon_global_icosahedral_single-level_2026101818_024_U_10M.grib2.bz2")
         steps = dwd.wanted_steps(dwd.ICON_GLOBAL, run, run, run.replace(day=22))
         self.assertIn(78, steps)
         self.assertNotIn(79, steps)
@@ -443,16 +537,13 @@ class JobTest(unittest.TestCase):
             patch = mock.patch.object(module, "latest_complete_run", lambda *a, **k: None)
             patch.start()
             self.addCleanup(patch.stop)
+        fake_icon_grids(self)
 
     def fake_http(self, url: str, timeout: int = 60, tries: int = 3) -> bytes:
         self.requested.append(url)
-        if "icon-eu" in url:
-            lat0, lon0, d, nj, ni = 29.5, -23.5, 0.0625, 657, 1377
-        else:
-            lat0, lon0, d, nj, ni = 43.18, -3.94, 0.02, 200, 300
-        val = 6.0 if "u_10m" in url else -3.0
-        return bz2.compress(make_grib(np.full((nj, ni), val, np.float32) + np.arange(ni, dtype=np.float32) * 0.001,
-                                      lat0, lon0, d, "ccsds" if "icon-eu" in url else "simple"))
+        val = 6.0 if "/U_10M/" in url else -3.0
+        return make_grib_unstructured(np.full(FAKE_CELLS, val, np.float32)
+                                      + np.arange(FAKE_CELLS, dtype=np.float32) * 0.001)
 
     def test_run_publishes_a_manifest_and_blocks(self):
         self.requested = []
@@ -467,7 +558,7 @@ class JobTest(unittest.TestCase):
             self.assertEqual(job.read_status()["last_run"]["outcome"], "processed")
             m = job.read_manifest()
             self.assertEqual(m["sources"], {"eu": "2026101821", "d2": "2026101821", "gl": None, "meps": None, "arome": None})
-            self.assertTrue(all("icon_global" not in u for u in self.requested))  # inside Europe: no global files
+            self.assertTrue(all("/m/icon/" not in u for u in self.requested))  # inside Europe: no global files
             self.assertEqual(len(m["hours"]), 4)  # window 20:00-24:00, the run starts at 21: 21, 22, 23, 00
             self.assertEqual(m["channels"], 2)
             self.assertGreaterEqual(len(m["levels"]["L1"]["blocks"]), 1)
@@ -492,23 +583,11 @@ class JobTest(unittest.TestCase):
             # --force does it again
             self.assertIsNotNone(Job(d, settings, force=True, now=self.NOW).run())
 
-    def world_http(self, url: str, timeout: int = 60, tries: int = 3) -> bytes:
-        self.requested.append(url)
-        if "icon_global" in url:
-            val = 5.0 if "U_10M" in url else -2.0
-            return bz2.compress(make_grib_unstructured(np.full(1000, val, np.float32)
-                                                       + np.arange(1000, dtype=np.float32) * 0.001))
-        return self.fake_http(url, timeout, tries)
-
     def run_world(self, region: dict, directory: str) -> Job:
         steps = set(range(0, 121))
         settings = WindSettings(regions=[region], horizon_hours=3, workers=2)
-        index = (np.arange(icon_global.ROWS * icon_global.COLS) % 1000).reshape(
-            icon_global.ROWS, icon_global.COLS).astype(np.int32)
-        with mock.patch.object(dwd, "http_get", self.world_http), \
-                mock.patch.object(dwd, "listed_steps", lambda m, r, v: steps), \
-                mock.patch.object(icon_global, "CELLS", 1000), \
-                mock.patch.object(icon_global, "load_index", lambda storage: index):
+        with mock.patch.object(dwd, "http_get", self.fake_http), \
+                mock.patch.object(dwd, "listed_steps", lambda m, r, v: steps):
             job = Job(directory, settings, now=self.NOW)
             job.run()
         return job
@@ -556,7 +635,7 @@ class JobTest(unittest.TestCase):
         self.requested = []
         settings = WindSettings(regions=[{"name": "au", "south": -35.0, "west": 150.0, "north": -33.0, "east": 152.0}],
                                 horizon_hours=3, world=False)
-        with tempfile.TemporaryDirectory() as d, mock.patch.object(dwd, "http_get", self.world_http), \
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(dwd, "http_get", self.fake_http), \
                 mock.patch.object(dwd, "listed_steps", lambda m, r, v: steps):
             self.assertIsNone(Job(d, settings, now=self.NOW).run())
             self.assertEqual(Job(d, settings).read_status()["last_run"]["outcome"], "no_data")
@@ -672,6 +751,7 @@ class MepsJobTest(unittest.TestCase):
     REGION = [{"name": "t", "south": 60.0, "west": 8.0, "north": 62.0, "east": 12.0}]  # south Norway: north of ICON-D2
 
     def setUp(self):
+        fake_icon_grids(self)
         self.fetched = []
         self.x = np.arange(949, dtype=np.float32) * 2500 - 1060084.0
         self.y = np.arange(1069, dtype=np.float32) * 2500 - 1332517.9
@@ -886,6 +966,7 @@ class AromeJobTest(unittest.TestCase):
     REGION = [{"name": "t", "south": 47.5, "west": -5.5, "north": 48.5, "east": -4.5}]  # western Brittany: only AROME is finer than ICON-EU
 
     def setUp(self):
+        fake_icon_grids(self)
         patches = [mock.patch.object(arome, "MIN_GAP_S", 0.0),
                    mock.patch.object(meps, "latest_complete_run", lambda *a, **k: None),
                    mock.patch.object(dwd, "http_get", JobTest.fake_http.__get__(self)),

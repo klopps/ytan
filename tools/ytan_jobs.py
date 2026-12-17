@@ -69,7 +69,7 @@ JOBS = [
     JobSpec("radar", os.path.join("radar", "radar_job.py"), 5,
             ("raw/", "download/", "verify.csv", "verify.last", "verify-masks/", "reproject-*", "config.json")),
     # a whole-world run took ~15 min on the YTAN worker (2026-11-15)
-    JobSpec("wind", os.path.join("wind", "wind_job.py"), 15, ("icon-global-index.npy",), timeout_s=60 * 60),
+    JobSpec("wind", os.path.join("wind", "wind_job.py"), 15, ("icon-*-index.npy",), timeout_s=60 * 60),
     # daily cleanups (until 2026-11-12 a separate crontab line, bin/cron.sh, that never ran on prod:
     # a user crontab has PATH=/usr/bin:/bin and PHP is /usr/local/bin/php there); due once per UTC day
     JobSpec("cleanup-weather", os.path.join("bin", "cleanup-weather-data.php"), 1440, php=True, timeout_s=15 * 60),

@@ -1,8 +1,15 @@
 """DWD open data (opendata.dwd.de): ICON-D2, ICON-EU and ICON global 10 m wind.
 
-Both models run every 3 hours and publish one bz2-compressed GRIB2 file per
-variable and forecast hour. The directory listing tells which steps of a run
-exist, which is how a run still being uploaded is told from a finished one.
+ICON-D2 and ICON-EU run every 3 hours, ICON global every 6, and publish one
+GRIB2 file per variable and forecast hour:
+
+  nwp/v1/m/{model}/p/{VAR}/r/{YYYY-MM-DDTHH}:00/s/PT{hhh}H00M.grib2
+
+The directory listing tells which steps of a run exist, which is how a run
+still being uploaded is told from a finished one. (The former scheme,
+nwp/{model}/grib/HH/..., with regular lat/lon files was switched off after
+2026-11-30; now everything is on the native triangular grid, see icon_grid.py.
+Announcements: https://www.dwd.de/SiteGlobals/Functions/RSSFeed/DE/opendata/opendata_lsb.xml)
 """
 
 from __future__ import annotations
@@ -17,8 +24,12 @@ from datetime import datetime, timedelta, timezone
 
 log = logging.getLogger("ytanwind")
 
-BASE = "https://opendata.dwd.de/weather/nwp"
+BASE = "https://opendata.dwd.de/weather/nwp/v1/m"
 USER_AGENT = "YTAN wind job (kayak trip planner; https://ytan.pesr.org)"
+
+
+def filename(step: int) -> str:
+    return f"PT{step:03d}H00M.grib2"
 
 
 @dataclass(frozen=True)
@@ -31,27 +42,19 @@ class Model:
     def last_step(self, run: datetime) -> int:
         return self.last_step_main if run.hour % 6 == 0 else self.last_step_other
 
-    def folder(self, run: datetime, var: str) -> str:
-        return f"{BASE}/{self.lower}/grib/{run:%H}/{var}/"
+    def runs_folder(self, var: str) -> str:
+        return f"{BASE}/{self.lower}/p/{var.upper()}/r/"
 
-    def filename(self, run: datetime, step: int, var: str) -> str:
-        if self.key == "gl":
-            return f"icon_global_icosahedral_single-level_{run:%Y%m%d%H}_{step:03d}_{var.upper()}.grib2.bz2"
-        if self.key == "d2":
-            return f"icon-d2_germany_regular-lat-lon_single-level_{run:%Y%m%d%H}_{step:03d}_2d_{var}.grib2.bz2"
-        return f"icon-eu_europe_regular-lat-lon_single-level_{run:%Y%m%d%H}_{step:03d}_{var.upper()}.grib2.bz2"
+    def folder(self, run: datetime, var: str) -> str:
+        return self.runs_folder(var) + f"{run:%Y-%m-%dT%H}%3A00/s/"
 
     def url(self, run: datetime, step: int, var: str) -> str:
-        return self.folder(run, var) + self.filename(run, step, var)
-
-    def step_in_name(self, name: str, run: datetime) -> int | None:
-        m = re.search(rf"_{run:%Y%m%d%H}_(\d{{3}})_", name)
-        return int(m.group(1)) if m else None
+        return self.folder(run, var) + filename(step)
 
 
 ICON_D2 = Model("d2", "icon-d2", 48, 48)
 ICON_EU = Model("eu", "icon-eu", 120, 51)
-# ICON global: 00/12 runs go to +180 h, 06/18 to +120 h, hourly to +78 h and 3-hourly after (like ICON-EU);
+# ICON global: 00/12 runs go to +180 h, 06/18 to +120 h, hourly to +78 h and 3-hourly after;
 # runs only every 6 hours. Only used up to GLOBAL_MAX_HOURS ahead, see job.py.
 ICON_GLOBAL = Model("gl", "icon", 120, 120)
 
@@ -82,19 +85,15 @@ def listed_steps(model: Model, run: datetime, var: str) -> set[int]:
         if e.code == 404:
             return set()
         raise
-    steps = set()
-    for name in re.findall(r'href="([^"]+\.grib2\.bz2)"', html):
-        s = model.step_in_name(name, run)
-        if s is not None:
-            steps.add(s)
-    return steps
+    return {int(s) for s in re.findall(r'href="PT(\d{3})H00M\.grib2"', html)}
 
 
 def wanted_steps(model: Model, run: datetime, first: datetime, last: datetime) -> list[int]:
     """The forecast hours of a run that fall into [first, last] and that the model publishes.
 
-    ICON-EU is hourly to +78 h and every 3 hours after that; nothing is
-    interpolated, the hours in between are left out of the timeline."""
+    ICON global is hourly to +78 h and every 3 hours after that; ICON-EU has
+    every hour now, but keeps the same spacing (a third of the download).
+    Nothing is interpolated, the hours in between are left out of the timeline."""
     out = []
     for step in range(0, model.last_step(run) + 1):
         if model.key in ("eu", "gl") and step > 78 and step % 3:
