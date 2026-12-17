@@ -16,6 +16,7 @@
  * @var bool $hasLogo
  * @var string $greeting
  * @var string[] $paragraphs
+ * @var list<array{severity: string, label: string, text: string}> $items  [] = mail without a list (status mail only)
  * @var string $actionLabel  '' = mail without a button
  * @var string $actionUrl
  * @var string[] $notes
@@ -34,6 +35,7 @@ $faint = '#8a8a99';
 $line = '#e4e2ed';
 $page = '#f3f4f8';
 $font = "'Roboto Flex', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+$severityColors = ['error' => '#b3261e', 'warning' => '#8a5a00', 'info' => $accent];
 $base = rtrim($appUrl, '/');
 $hasAction = $actionLabel !== '' && $actionUrl !== '';
 ?>
@@ -64,6 +66,12 @@ $hasAction = $actionLabel !== '' && $actionUrl !== '';
 <p style="margin:0 0 16px 0;"><?= $e($greeting) ?></p>
 <?php foreach ($paragraphs as $i => $paragraph): ?>
 <p style="margin:0 0 <?= $i === array_key_last($paragraphs) ? '24' : '16' ?>px 0;"><?= $e($paragraph) ?></p>
+<?php endforeach; ?>
+<?php foreach ($items as $i => $item): ?>
+<?php $itemColor = $severityColors[$item['severity']] ?? $muted; ?>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding:0 0 <?= $i === array_key_last($items) ? '24' : '12' ?>px 0;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="border-left:4px solid <?= $itemColor ?>;background-color:<?= $page ?>;padding:10px 14px;font-family:<?= $font ?>;font-size:15px;line-height:1.5;color:<?= $text ?>;word-break:break-word;"><strong style="color:<?= $itemColor ?>;"><?= $e($item['label']) ?></strong><br><?= $e($item['text']) ?></td></tr></table>
+</td></tr></table>
 <?php endforeach; ?>
 <?php if ($hasAction): ?>
 <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding:0 0 24px 0;">

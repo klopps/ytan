@@ -509,7 +509,7 @@ class ServerSkipTest(unittest.TestCase):
             self.assertRegex(logs.output[0], r"tick: radar exit 0 in \d+\.\d s \(no_composite\); wind on the YTAN worker$")
 
     def test_the_php_cleanups_run_once_a_day_and_keep_their_status_here(self):
-        cleanups = [s for s in ytan_jobs.JOBS if s.php]
+        cleanups = [s for s in ytan_jobs.JOBS if s.php and s.slot_minutes == 1440]
         self.assertEqual([s.name for s in cleanups], ["cleanup-weather", "cleanup-caches"])
         with tempfile.TemporaryDirectory() as d:
             ran = []
@@ -531,7 +531,12 @@ class ServerSkipTest(unittest.TestCase):
             ytan_jobs.run_due(cleanups, d, today + timedelta(days=1), runner=runner)
             self.assertEqual(ran, ["cleanup-weather", "cleanup-caches"])
 
-    def test_the_cleanups_can_never_be_placed_on_a_worker(self):
+    def test_the_status_mail_runs_on_every_tick_after_all_other_jobs(self):
+        spec = ytan_jobs.JOBS[-1]
+        self.assertEqual((spec.name, spec.slot_minutes, spec.php), ("status-mail", 5, True))
+        self.assertTrue(os.path.isfile(os.path.join(ytan_jobs.ROOT, spec.script)))
+
+    def test_the_php_jobs_can_never_be_placed_on_a_worker(self):
         self.assertEqual(ytan_jobs.PLACEABLE_JOBS, ("radar", "wind"))
 
     def test_php_jobs_run_with_the_configured_php(self):

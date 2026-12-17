@@ -104,6 +104,8 @@ function healthText(issue) {
     case 'cleanup.never': return t('admin.health.cleanup.never', vars);
     case 'cleanup.silent': return t('admin.health.cleanup.silent', vars);
     case 'cleanup.failed': return t('admin.health.cleanup.failed', vars);
+    case 'mail.failed': return t('admin.health.mail.failed', vars);
+    case 'statusmail.overdue': return t('admin.health.statusmail.overdue', vars);
     case 'errorlog.errors': return t('admin.health.errorlog.errors', vars);
     case 'errorlog.warnings': return t('admin.health.errorlog.warnings', vars);
     case 'errorlog.none': return t('admin.health.errorlog.none', vars);

@@ -8,6 +8,7 @@ use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use Ytan\Domain\Settings\SettingsRepository;
 use Ytan\Exception\ValidationException;
+use Ytan\Service\StatusMailService;
 
 final class SettingsController extends BaseController
 {
@@ -106,6 +107,22 @@ final class SettingsController extends BaseController
         $this->settings->setEtmalKm($km);
 
         return $this->json($response, ['data' => ['etmal_km' => $km]]);
+    }
+
+    /** Body {time: "HH:MM"} - when the daily status mail is sent (StatusMailService::TIMEZONE). */
+    public function updateStatusMail(Request $request, Response $response): Response
+    {
+        $this->requireAdmin($request);
+        $time = $this->jsonBody($request)['time'] ?? null;
+        if (!is_string($time) || preg_match('/^([01]\d|2[0-3]):[0-5]\d$/D', $time) !== 1) {
+            throw new ValidationException('time must be a time of day as HH:MM.', 'status_mail.time_invalid');
+        }
+        if ($time !== $this->settings->statusMailTime()) {
+            $this->settings->setStatusMailState(StatusMailService::stateAfterTimeChange($this->settings->statusMailState(), $time, time()));
+            $this->settings->setStatusMailTime($time);
+        }
+
+        return $this->json($response, ['data' => ['time' => $time]]);
     }
 
     /**

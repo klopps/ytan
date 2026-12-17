@@ -24,7 +24,7 @@ final class UserController extends BaseController
     ) {
     }
 
-    private const RIGHT_FIELDS = ['is_admin', 'tour_create', 'tour_publish', 'tour_manage', 'tour_copy', 'route_view_recording', 'export_routes_own', 'export_routes_public', 'ai_use'];
+    private const RIGHT_FIELDS = ['is_admin', 'tour_create', 'tour_publish', 'tour_manage', 'tour_copy', 'route_view_recording', 'export_routes_own', 'export_routes_public', 'ai_use', 'status_mail'];
 
     public function index(Request $request, Response $response): Response
     {

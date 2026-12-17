@@ -18,8 +18,9 @@ its time slot (`slot_minutes`) differs from the slot of its last run
 (storage/{job}/status.json, last_run.start): the rain radar every tick, the
 wind job at the first tick of every quarter hour (it only fetches when a new
 model run is out, otherwise a run costs a second), the PHP cleanups
-(bin/cleanup-*.php) once per UTC day - their last runs are kept here in
-storage/jobs-status.json, they write no status of their own.
+(bin/cleanup-*.php) once per UTC day, the status mail (bin/status-mail.php)
+every tick (it checks the configured time itself) - the PHP jobs' last runs are
+kept here in storage/jobs-status.json, they write no status of their own.
 
 The single jobs stay runnable by hand and from /admin/radar ("update now",
 --force); they take the same lock themselves, unless they are started from
@@ -74,6 +75,9 @@ JOBS = [
     # a user crontab has PATH=/usr/bin:/bin and PHP is /usr/local/bin/php there); due once per UTC day
     JobSpec("cleanup-weather", os.path.join("bin", "cleanup-weather-data.php"), 1440, php=True, timeout_s=15 * 60),
     JobSpec("cleanup-caches", os.path.join("bin", "cleanup-file-caches.php"), 1440, php=True, timeout_s=15 * 60),
+    # the daily status mail to the admins: started on every tick, decides itself whether its time of day
+    # (/admin/settings) has come. Last, so it reports the state after this tick's runs
+    JobSpec("status-mail", os.path.join("bin", "status-mail.php"), 5, php=True, timeout_s=5 * 60),
 ]
 
 TIMEOUT_EXIT = 124  # like coreutils' timeout(1)

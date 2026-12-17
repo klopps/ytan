@@ -139,6 +139,20 @@ require $rootDir . '/templates/partials/admin-shell-header.php';
         <button type="button" class="btn btn-primary mt-3" id="settingEtmalSaveBtn" data-on-click="saveEtmalSettings();"><?= $t('common.save') ?></button>
     </div>
 </div>
+<div class="card mt-3">
+    <div class="card-body">
+        <h2 class="h6"><?= $t('admin.settings.status_mail_title') ?></h2>
+        <p class="text-muted small"><?= $t('admin.settings.status_mail_hint') ?></p>
+        <div class="row g-3">
+            <div class="col-sm-4">
+                <label for="settingStatusMailTime" class="form-label"><?= $t('admin.settings.status_mail_time') ?></label>
+                <input type="time" required step="60" class="form-control" id="settingStatusMailTime" value="<?= htmlspecialchars($statusMailTime, ENT_QUOTES) ?>">
+            </div>
+        </div>
+        <p class="small mt-3 mb-0" id="settingStatusMailRecipients"></p>
+        <button type="button" class="btn btn-primary mt-3" id="settingStatusMailSaveBtn" data-on-click="saveStatusMailSettings();"><?= $t('common.save') ?></button>
+    </div>
+</div>
 <?php $landingRanges = \Ytan\Service\Landing\LandingRules::RANGES; ?>
 <div class="card mt-3">
     <div class="card-body">

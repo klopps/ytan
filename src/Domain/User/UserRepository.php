@@ -58,7 +58,7 @@ final class UserRepository
         return $user === false ? null : $user;
     }
 
-    private const RIGHT_COLUMNS = ['is_admin', 'tour_create', 'tour_publish', 'tour_manage', 'tour_copy', 'route_view_recording', 'export_routes_own', 'export_routes_public', 'ai_use'];
+    private const RIGHT_COLUMNS = ['is_admin', 'tour_create', 'tour_publish', 'tour_manage', 'tour_copy', 'route_view_recording', 'export_routes_own', 'export_routes_public', 'ai_use', 'status_mail'];
 
     /**
      * @param array<string,mixed> $filters optional exact-match filters, one
@@ -70,7 +70,7 @@ final class UserRepository
     {
         [$where, $params] = $this->buildRightFilterWhere($filters);
 
-        $sql = 'SELECT id, username, email, firstname, lastname, is_admin, tour_create, tour_publish, tour_manage, tour_copy, route_view_recording, export_routes_own, export_routes_public, ai_use FROM user';
+        $sql = 'SELECT id, username, email, firstname, lastname, is_admin, tour_create, tour_publish, tour_manage, tour_copy, route_view_recording, export_routes_own, export_routes_public, ai_use, status_mail FROM user';
         if ($where !== []) {
             $sql .= ' WHERE ' . implode(' AND ', $where);
         }
@@ -126,8 +126,8 @@ final class UserRepository
     {
         $stmt = $this->db->prepare(
             // etmal_km: a new user starts with the admin's current default (etmal, /admin/settings)
-            'INSERT INTO user (username, email, firstname, lastname, is_admin, tour_create, tour_publish, tour_manage, tour_copy, route_view_recording, export_routes_own, export_routes_public, ai_use, etmal_km, password)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE((SELECT s.etmal_km FROM app_settings s WHERE s.id = 1), 25), NULL)'
+            'INSERT INTO user (username, email, firstname, lastname, is_admin, tour_create, tour_publish, tour_manage, tour_copy, route_view_recording, export_routes_own, export_routes_public, ai_use, status_mail, etmal_km, password)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE((SELECT s.etmal_km FROM app_settings s WHERE s.id = 1), 25), NULL)'
         );
 
         try {
@@ -145,6 +145,7 @@ final class UserRepository
                 (int) ($data['export_routes_own'] ?? 0),
                 (int) ($data['export_routes_public'] ?? 0),
                 (int) ($data['ai_use'] ?? 0),
+                (int) ($data['status_mail'] ?? 0),
             ]);
         } catch (PDOException $e) {
             if ($e->getCode() === '23000') {
@@ -168,7 +169,7 @@ final class UserRepository
         $merged = array_merge($existing, $data);
 
         $stmt = $this->db->prepare(
-            'UPDATE user SET username=?, email=?, firstname=?, lastname=?, is_admin=?, tour_create=?, tour_publish=?, tour_manage=?, tour_copy=?, route_view_recording=?, export_routes_own=?, export_routes_public=?, ai_use=? WHERE id=?'
+            'UPDATE user SET username=?, email=?, firstname=?, lastname=?, is_admin=?, tour_create=?, tour_publish=?, tour_manage=?, tour_copy=?, route_view_recording=?, export_routes_own=?, export_routes_public=?, ai_use=?, status_mail=? WHERE id=?'
         );
 
         try {
@@ -186,6 +187,7 @@ final class UserRepository
                 (int) ($merged['export_routes_own'] ?? 0),
                 (int) ($merged['export_routes_public'] ?? 0),
                 (int) ($merged['ai_use'] ?? 0),
+                (int) ($merged['status_mail'] ?? 0),
                 $id,
             ]);
         } catch (PDOException $e) {
@@ -196,6 +198,20 @@ final class UserRepository
         }
 
         return $this->findById($id);
+    }
+
+    /**
+     * Who gets the daily status mail (StatusMailService): admins with the
+     * right status_mail - the right alone does nothing for a non-admin.
+     *
+     * @return list<array<string, mixed>> id, username, email, firstname, lastname, locale
+     */
+    public function statusMailRecipients(): array
+    {
+        return $this->db->query(
+            "SELECT id, username, email, firstname, lastname, locale FROM user
+             WHERE is_admin = 1 AND status_mail = 1 AND email IS NOT NULL AND email <> '' ORDER BY username"
+        )->fetchAll(PDO::FETCH_ASSOC);
     }
 
     public function delete(int $id): void

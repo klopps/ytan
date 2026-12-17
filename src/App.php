@@ -112,19 +112,7 @@ final class App
         $jwtKey = JwtSecret::key($_ENV['JWT_SECRET'] ?? null);
 
         $userRepository = new UserRepository($pdo);
-        $mailService = new MailService(
-            $_ENV['MAIL_HOST'] ?? '',
-            (int) ($_ENV['MAIL_PORT'] ?? 587),
-            $_ENV['MAIL_USERNAME'] ?? '',
-            $_ENV['MAIL_PASSWORD'] ?? '',
-            $_ENV['MAIL_FROM'] ?? '',
-            $_ENV['MAIL_ENCRYPTION'] ?? 'tls',
-            $appName,
-            $appUrl,
-            $rootDir,
-            $locale,
-            $supportedLocales
-        );
+        $mailService = MailService::fromEnv($rootDir, $locale, $supportedLocales);
         $authService = new AuthService(
             $userRepository,
             $jwtKey,
@@ -211,10 +199,7 @@ final class App
         $c->set(AreaRepository::class, fn () => new AreaRepository($pdo));
         $c->set(SettingsRepository::class, fn () => new SettingsRepository($pdo));
         $c->set(\Ytan\Http\Controllers\AdminHealthController::class, fn ($c) => new \Ytan\Http\Controllers\AdminHealthController(
-            new \Ytan\Service\AdminHealthService($rootDir, $c->get(SettingsRepository::class), $pdo, \Ytan\Service\AdminHealthService::errorLogFiles(
-                (string) ini_get('error_log'),
-                \Ytan\Service\Log\LogFileService::parseExtraFiles((string) ($_ENV['ADMIN_LOG_FILES'] ?? ''))
-            )),
+            \Ytan\Service\AdminHealthService::fromEnv($rootDir, $c->get(SettingsRepository::class), $pdo),
         ));
         $c->set(LighthouseImportRepository::class, fn () => new LighthouseImportRepository($pdo));
         $c->set(RequestThrottle::class, fn () => new RequestThrottle($pdo));
@@ -689,6 +674,7 @@ final class App
         $app->put('/api/v1/settings/ar', [SettingsController::class, 'updateAr']);
         $app->put('/api/v1/settings/route-merge', [SettingsController::class, 'updateRouteMerge']);
         $app->put('/api/v1/settings/etmal', [SettingsController::class, 'updateEtmal']);
+        $app->put('/api/v1/settings/status-mail', [SettingsController::class, 'updateStatusMail']);
         $app->put('/api/v1/settings/landing-rules', [SettingsController::class, 'updateLandingRules']);
         $app->put('/api/v1/settings/autoroute', [SettingsController::class, 'updateAutoroute']);
         $app->put('/api/v1/settings/route-smoothing', [SettingsController::class, 'updateRouteSmoothing']);
@@ -936,6 +922,7 @@ final class App
                 'routeAnimation' => $settings->routeAnimationSettings(),
                 'routeMergeMidpointMeters' => $settings->routeMergeMidpointMeters(),
                 'etmalKm' => $settings->etmalKm(),
+                'statusMailTime' => $settings->statusMailTime(),
                 'landingRules' => $settings->landingRules(),
                 'autorouteShoreMeters' => $settings->autorouteShoreMeters(),
                 'autorouteShoreMaxMeters' => $settings->autorouteShoreMaxMeters(),

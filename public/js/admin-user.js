@@ -17,13 +17,13 @@ const TOUR_RIGHT_FIELDS = ['tour_create', 'tour_publish', 'tour_manage', 'tour_c
 // see GpxExportController) get their own bucket so the "Tour: "
 // label prefix stays accurate and the two groups can be shown under separate
 // headings in the form (tour_rights_label vs. other_rights_label).
-const OTHER_RIGHT_FIELDS = ['route_view_recording', 'export_routes_own', 'export_routes_public', 'ai_use'];
+const OTHER_RIGHT_FIELDS = ['route_view_recording', 'export_routes_own', 'export_routes_public', 'ai_use', 'status_mail'];
 // "Admin" is an app-wide right, so it's left bare; the four tour_* fields are
 // specifically about tours and are labelled "Tour: ..." everywhere they're
 // shown (this table's badges, the filter panel below) so that's never
 // ambiguous - "Create"/"Publish"/"Manage"/"Copy" alone read as generic
 // permissions otherwise.
-const USER_RIGHT_LABELS = { is_admin: t('admin_user.right_admin'), tour_create: t('admin_user.right_tour_create'), tour_publish: t('admin_user.right_tour_publish'), tour_manage: t('admin_user.right_tour_manage'), tour_copy: t('admin_user.right_tour_copy'), route_view_recording: t('admin_user.right_route_view_recording'), export_routes_own: t('admin_user.right_export_routes_own'), export_routes_public: t('admin_user.right_export_routes_public'), ai_use: t('admin_user.right_ai_use') };
+const USER_RIGHT_LABELS = { is_admin: t('admin_user.right_admin'), tour_create: t('admin_user.right_tour_create'), tour_publish: t('admin_user.right_tour_publish'), tour_manage: t('admin_user.right_tour_manage'), tour_copy: t('admin_user.right_tour_copy'), route_view_recording: t('admin_user.right_route_view_recording'), export_routes_own: t('admin_user.right_export_routes_own'), export_routes_public: t('admin_user.right_export_routes_public'), ai_use: t('admin_user.right_ai_use'), status_mail: t('admin_user.right_status_mail') };
 // Shown as small helper text under each switch in userFormHtml() (see
 // formCheckRow()'s optional 4th param) - exact semantics taken straight from
 // the backend checks these rights actually gate (TourController's
@@ -42,6 +42,7 @@ const USER_RIGHT_DESCRIPTIONS = {
     export_routes_own: t('admin_user.export_routes_own_desc'),
     export_routes_public: t('admin_user.export_routes_public_desc'),
     ai_use: t('admin_user.ai_use_desc'),
+    status_mail: t('admin_user.status_mail_desc'),
 };
 const USER_ADMIN_NEW_BUTTON_HTML = '<button type="button" class="btn btn-primary btn-sm" data-on-click="showUserCreateForm();"><i class="bi bi-person-plus me-1"></i>' + t('admin_user.new_user') + '</button>';
 let adminUserFilters = {}; // { is_admin: 1, tour_manage: 1, ... } - AND'ed together, see loadUserList()
@@ -305,7 +306,7 @@ function formCheckRow(id, checked, label, description) {
 }
 
 function userFormHtml(u) {
-    u = u || { id: null, username: '', email: '', firstname: '', lastname: '', is_admin: false, tour_create: false, tour_publish: false, tour_manage: false, tour_copy: false, route_view_recording: false, export_routes_own: false, export_routes_public: false, ai_use: false };
+    u = u || { id: null, username: '', email: '', firstname: '', lastname: '', is_admin: false, tour_create: false, tour_publish: false, tour_manage: false, tour_copy: false, route_view_recording: false, export_routes_own: false, export_routes_public: false, ai_use: false, status_mail: false };
 
     var saveCall = u.id === null ? 'saveNewUser()' : 'saveEditedUser(' + u.id + ')';
     var hint = u.id === null
@@ -342,6 +343,7 @@ function userFormHtml(u) {
         formCheckRow('userFormExportRoutesOwn', u.export_routes_own, t('admin_user.export_routes_own_label'), USER_RIGHT_DESCRIPTIONS.export_routes_own) +
         formCheckRow('userFormExportRoutesPublic', u.export_routes_public, t('admin_user.export_routes_public_label'), USER_RIGHT_DESCRIPTIONS.export_routes_public) +
         formCheckRow('userFormAiUse', u.ai_use, t('admin_user.ai_use_label'), USER_RIGHT_DESCRIPTIONS.ai_use) +
+        formCheckRow('userFormStatusMail', u.status_mail, t('admin_user.status_mail_label'), USER_RIGHT_DESCRIPTIONS.status_mail) +
         '<div class="mt-3">' +
             '<button id="userFormSaveBtn" class="btn btn-primary" type="button" data-on-click="' + saveCall + '">' + t('common.save') + '</button>&nbsp;' +
             '<button class="btn btn-outline-secondary" type="button" data-on-click="closeUserForm();">' + t('common.cancel') + '</button>' +
@@ -384,6 +386,7 @@ function readUserForm() {
         export_routes_own: document.getElementById('userFormExportRoutesOwn').checked,
         export_routes_public: document.getElementById('userFormExportRoutesPublic').checked,
         ai_use: document.getElementById('userFormAiUse').checked,
+        status_mail: document.getElementById('userFormStatusMail').checked,
     };
 }
 

@@ -123,6 +123,33 @@ final class SettingsRepository
         $this->write('UPDATE app_settings SET etmal_km = ? WHERE id = 1', [$km]);
     }
 
+    /** When the daily status mail is sent (StatusMailService), "HH:MM" in StatusMailService::TIMEZONE. */
+    public function statusMailTime(): string
+    {
+        $value = $this->column('status_mail_time');
+
+        return is_string($value) && $value !== '' ? $value : '07:00';
+    }
+
+    public function setStatusMailTime(string $time): void
+    {
+        $this->write('UPDATE app_settings SET status_mail_time = ? WHERE id = 1', [$time]);
+    }
+
+    /** @return array<string, mixed> what StatusMailService remembers of the last sending, [] = nothing yet */
+    public function statusMailState(): array
+    {
+        $state = json_decode((string) $this->column('status_mail_state'), true);
+
+        return is_array($state) ? $state : [];
+    }
+
+    /** @param array<string, mixed> $state */
+    public function setStatusMailState(array $state): void
+    {
+        $this->write('UPDATE app_settings SET status_mail_state = ? WHERE id = 1', [json_encode($state)]);
+    }
+
     /**
      * Merging two routes (RouteMergeController, RouteMerger): joined end
      * points closer than this are replaced by their midpoint, farther ones

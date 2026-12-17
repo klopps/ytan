@@ -1,5 +1,16 @@
 # Erledigt
 
+## Status-E-Mail
+
+~~Einmal täglich, zu einer im Admin-Bereich zu konfigurierenden Uhrzeit soll eine Status-E-Mail an alle Admin-User mit dem Recht "Status-E-Mails empfangen" gesendet werden. Die Status-E-Mail soll bereits im Betreff zeigen, ob es keine Probleme gibt oder alles in Ordnung ist.~~
+~~Bei Problemen sollen diese aufgeführt werden. Dies können u. a. nicht erfolgreiche Jobläufe sein, fehlende Verbindung zu den Workern, Fehler beim E-Mailversand etc. Mindestens die Probleme die im Dashboard vermerkt sind, müssen enthalten sein.~~
+
+Gelöst (2026-12-17): `bin/status-mail.php` (`StatusMailService`) läuft als letzter Eintrag von `tools/ytan_jobs.py` in jedem Takt und entscheidet selbst, ob die Uhrzeit (Admin > Einstellungen, Europe/Berlin, Standard 07:00) erreicht ist. Empfänger sind Admins mit dem neuen Recht `user.status_mail` (Migration 093); ohne Empfänger wird nichts verschickt. Die E-Mail kommt auch ohne Probleme, denn einen toten Cron oder Mailserver kann sie nicht selbst melden: Dann fehlt sie. Betreff: „YTAN-Status {Host}: alles in Ordnung“ bzw. „… PROBLEME – Fehler: n, Warnungen: n“.
+
+Inhalt sind die Probleme des Dashboards (`AdminHealthService`, dieselben Texte) und als Hinweis die Jobläufe, die in den letzten 24 Stunden gescheitert sind, auch wenn der Job inzwischen wieder läuft (`JobRunHistory` aus `jobs.log` und den Logs der Worker). Fehlgeschlagene Empfänger werden bis zu dreimal versucht, niemand bekommt die E-Mail doppelt, und nach einem Cron-Ausfall kommt sie am selben Tag verspätet.
+
+Fehler beim E-Mail-Versand wurden bisher nirgends festgehalten, bei „Passwort vergessen“ sogar verschluckt. `MailService` schreibt sie jetzt nach `storage/logs/mail.log` (ohne Adressen), und Dashboard wie Status-E-Mail melden sie. Tests: `StatusMailTest`, `MailServiceTest`, `AdminHealthServiceTest`, `test_worker.py`.
+
 ## Winddaten veraltet: neues Adress- und Gitterschema des DWD
 
 ~~Die Winddaten auf PROD sind veraltet. Meldung aus dem Log: 2026-12-03 19:05:11 WARNING no complete ICON run found for the regions~~

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ytan\Service;
 
 use PHPMailer\PHPMailer\PHPMailer;
+use Ytan\Service\Log\LogWriter;
 
 /**
  * Every mail YTAN sends (todo.md "E-Mails verbessern", built after the
@@ -45,8 +46,34 @@ final class MailService
         ?string $rootDir = null,
         private readonly string $requestLocale = 'de',
         private readonly array $locales = ['de', 'en'],
+        /** @var (\Closure(string): void)|null gets one line per mail that could not be sent (fromEnv(): storage/logs/mail.log) */
+        private readonly ?\Closure $failureLog = null,
     ) {
         $this->rootDir = $rootDir ?? dirname(__DIR__, 2);
+    }
+
+    /**
+     * The service as configured in .env (App::create() and the CLI scripts).
+     *
+     * @param string[] $locales
+     */
+    public static function fromEnv(string $rootDir, string $requestLocale, array $locales): self
+    {
+        return new self(
+            $_ENV['MAIL_HOST'] ?? '',
+            (int) ($_ENV['MAIL_PORT'] ?? 587),
+            $_ENV['MAIL_USERNAME'] ?? '',
+            $_ENV['MAIL_PASSWORD'] ?? '',
+            $_ENV['MAIL_FROM'] ?? '',
+            $_ENV['MAIL_ENCRYPTION'] ?? 'tls',
+            $_ENV['APP_NAME'] ?? 'YTAN',
+            rtrim($_ENV['APP_URL'] ?? '', '/'),
+            $rootDir,
+            $requestLocale,
+            $locales,
+            // LogWriter only on a failure: creating it counts the file's lines, and this service is built on every request
+            static fn (string $line) => (new LogWriter($rootDir . '/storage/logs/mail.log'))->line($line)
+        );
     }
 
     /** How a mail greets a user row: first name if set, else username. */
@@ -113,12 +140,25 @@ final class MailService
     }
 
     /**
+     * The daily status mail (StatusMailService).
+     *
+     * @param array{host: string, errors: int, warnings: int} $vars
+     * @param list<array{severity: string, text: string}> $items
+     */
+    public function sendStatus(string $toEmail, string $toName, array $vars, array $items, string $link, ?string $locale = null): void
+    {
+        $kind = $vars['errors'] + $vars['warnings'] > 0 ? 'status_problems' : 'status_ok';
+        $this->sendComposed($toEmail, $this->compose($kind, $locale, $toName, $vars, $link, $items));
+    }
+
+    /**
      * Builds one mail without sending it (also used by the tests).
      *
-     * @param array<string, string> $vars placeholders of the texts besides {app}/{name}
-     * @return array{locale: string, subject: string, html: string, text: string}
+     * @param array<string, scalar> $vars placeholders of the texts besides {app}/{name}
+     * @param list<array{severity: string, text: string}> $items a list below the intro, severity = error|warning|info
+     * @return array{kind: string, locale: string, subject: string, html: string, text: string}
      */
-    public function compose(string $kind, ?string $locale, string $toName, array $vars = [], string $link = ''): array
+    public function compose(string $kind, ?string $locale, string $toName, array $vars = [], string $link = '', array $items = []): array
     {
         $locale = $this->resolveLocale($locale);
         $tr = $this->translator($locale);
@@ -176,10 +216,28 @@ final class MailService
                 'action' => '',
                 'notes' => [],
             ],
+            'status_ok' => [
+                'subject' => $t('mail.status_ok.subject'),
+                'intro' => [$t('mail.status_ok.intro')],
+                'action' => $t('mail.status.action'),
+                'notes' => [$t('mail.status.note')],
+            ],
+            'status_problems' => [
+                'subject' => $t('mail.status_problems.subject'),
+                'intro' => [$t('mail.status_problems.intro')],
+                'action' => $t('mail.status.action'),
+                'notes' => [$t('mail.status.note')],
+            ],
             default => throw new \InvalidArgumentException("Unknown mail kind: $kind"),
         };
         $subject = $texts['subject'];
         $action = $link !== '' ? $texts['action'] : '';
+        $severityLabels = [
+            'error' => $t('mail.status.severity_error'),
+            'warning' => $t('mail.status.severity_warning'),
+            'info' => $t('mail.status.severity_info'),
+        ];
+        $items = array_map(static fn (array $item): array => $item + ['label' => $severityLabels[$item['severity']] ?? $item['severity']], $items);
 
         $data = [
             'lang' => $locale,
@@ -188,6 +246,7 @@ final class MailService
             'hasLogo' => is_file($this->logoPath()),
             'greeting' => $toName !== '' ? $t('mail.greeting') : $t('mail.greeting_anonymous'),
             'paragraphs' => $texts['intro'],
+            'items' => $items,
             'actionLabel' => $action,
             'actionUrl' => $action !== '' ? $link : '',
             'notes' => $texts['notes'],
@@ -199,6 +258,9 @@ final class MailService
         ];
 
         $text = $data['greeting'] . "\n\n" . implode("\n\n", $data['paragraphs']) . "\n\n";
+        foreach ($items as $item) {
+            $text .= '- ' . $item['label'] . ': ' . $item['text'] . "\n\n";
+        }
         if ($data['actionUrl'] !== '') {
             $text .= $data['actionLabel'] . ":\n" . $data['actionUrl'] . "\n\n";
         }
@@ -208,6 +270,7 @@ final class MailService
         $text .= "-- \n" . $data['footer'] . ($this->appUrl !== '' ? "\n" . rtrim($this->appUrl, '/') : '');
 
         return [
+            'kind' => $kind,
             'locale' => $locale,
             'subject' => $subject,
             'html' => $this->render($data),
@@ -224,6 +287,12 @@ final class MailService
         }
 
         return $this->locales[0] ?? 'de';
+    }
+
+    /** The texts in the language a mail with this (recipient's) locale is written in. */
+    public function translatorFor(?string $locale): Translator
+    {
+        return $this->translator($this->resolveLocale($locale));
     }
 
     private function translator(string $locale): Translator
@@ -246,10 +315,31 @@ final class MailService
         return (string) ob_get_clean();
     }
 
-    /** @param array{subject: string, html: string, text: string} $mail */
+    /**
+     * A failure is logged here, at the one place every mail goes through:
+     * the callers partly swallow it on purpose (forgot password), and the
+     * dashboard and the status mail are to report it (AdminHealthService::checkMail()).
+     *
+     * @param array{kind: string, subject: string, html: string, text: string} $mail
+     */
     private function sendComposed(string $toEmail, array $mail): void
     {
-        $this->buildMailer($toEmail, $mail)->send();
+        try {
+            $this->buildMailer($toEmail, $mail)->send();
+        } catch (\Throwable $e) {
+            if ($this->failureLog !== null) {
+                ($this->failureLog)(self::failureLine($mail['kind'], $e->getMessage()));
+            }
+            throw $e;
+        }
+    }
+
+    /** One log line without e-mail addresses (PHPMailer's messages name the recipient). */
+    public static function failureLine(string $kind, string $error): string
+    {
+        $error = preg_replace('/[^\s<>()\[\]"\',;:]+@[^\s<>()\[\]"\',;:]+/u', '***', mb_scrub($error, 'UTF-8'));
+
+        return 'ERROR ' . $kind . ': ' . trim((string) preg_replace('/\s+/', ' ', (string) $error));
     }
 
     /**

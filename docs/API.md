@@ -323,8 +323,12 @@ configured or a Static Maps request fails.
 
 `GET /users` - optional exact-match filters `is_admin`/`tour_create`/
 `tour_publish`/`tour_manage`/`tour_copy`/`route_view_recording`/
-`export_routes_own`/`export_routes_public`/`ai_use` (each `0`
+`export_routes_own`/`export_routes_public`/`ai_use`/`status_mail` (each `0`
 or `1`), plus the shared `limit`/`offset` from Pagination above.
+
+`PUT /settings/status-mail {time: "HH:MM"}` sets when the daily status mail goes
+out (Europe/Berlin; 422 `status_mail.time_invalid`) to the admins with the right
+`status_mail`. A time already over today takes effect tomorrow.
 
 `DELETE /users/{id}` follows the account deletion rules of
 `/auth/confirm-account-deletion` (private content deleted, public content
@@ -421,7 +425,7 @@ The admin tool `/admin/logs` (`LogController`, `LogFileService`). Reachable file
 
 | Method | Path | Auth | Body / query | Notes |
 |---|---|---|---|---|
-| GET | `/admin/health` | admin | - | `data`: `{issues: [{severity (error/warning/info), code, vars, page}], checked_at}` - errors first; `code` e.g. `cron.silent`, `radar.failed`, `radar.stale`, `wind.stale`, `worker.silent`, `osm.failed`, `weather.old_rows`, `cleanup.never`/`cleanup.silent`/`cleanup.failed` (daily PHP jobs, `storage/jobs-status.json`), `errorlog.errors` (errors/warnings of the last 24 h in PHP's `error_log` or an `ADMIN_LOG_FILES` entry named `*error*`), `errorlog.none` (texts `admin.health.{code}`), `vars` its placeholders (times as ISO 8601 UTC), `page` the admin page it concerns (`/admin/{page}`) or null |
+| GET | `/admin/health` | admin | - | `data`: `{issues: [{severity (error/warning/info), code, vars, page}], checked_at}` - errors first; `code` e.g. `cron.silent`, `radar.failed`, `radar.stale`, `wind.stale`, `worker.silent`, `osm.failed`, `weather.old_rows`, `cleanup.never`/`cleanup.silent`/`cleanup.failed` (daily PHP jobs, `storage/jobs-status.json`), `mail.failed` (mails that could not be sent in the last 24 h, `storage/logs/mail.log`), `statusmail.overdue`, `errorlog.errors` (errors/warnings of the last 24 h in PHP's `error_log` or an `ADMIN_LOG_FILES` entry named `*error*`), `errorlog.none` (texts `admin.health.{code}`), `vars` its placeholders (times as ISO 8601 UTC), `page` the admin page it concerns (`/admin/{page}`) or null |
 
 ## Lighthouse duplicates (admin only)
 

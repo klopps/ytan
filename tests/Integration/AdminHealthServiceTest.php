@@ -223,6 +223,27 @@ final class AdminHealthServiceTest extends ControllerTestCase
         $this->assertSame(['bin/cleanup-weather-data.php', 255], [$issues[0]['vars']['script'], $issues[0]['vars']['code']]);
     }
 
+    public function testFailedMailsOfTheLastDay(): void
+    {
+        $line = fn (int $ago, string $text) => date('Y-m-d H:i:s', self::NOW - $ago) . ' ' . $text . "\n";
+        $this->write('logs/mail.log', $line(90000, 'ERROR reset: old'));
+        $this->assertSame([], $this->issues());
+
+        $this->write('logs/mail.log', $line(90000, 'ERROR reset: old') . $line(7200, 'ERROR invite: first') . $line(3600, 'ERROR reset: SMTP connect() failed'));
+        $issues = $this->service()->issues(self::NOW);
+        $this->assertSame(['mail.failed' => 'error'], array_column($issues, 'severity', 'code'));
+        $this->assertSame(['count' => 2, 'time' => self::iso(self::NOW - 3600), 'message' => 'reset: SMTP connect() failed'], $issues[0]['vars']);
+    }
+
+    public function testAMissingStatusMailIsReportedOnlyWhileSomebodyIsToGetIt(): void
+    {
+        $this->settings->setStatusMailState(['last_sent' => self::NOW - 27 * 3600]);
+        $this->assertSame([], $this->issues());
+
+        $this->createUser(['is_admin' => 1, 'status_mail' => 1]);
+        $this->assertSame(['statusmail.overdue' => 'error'], $this->issues());
+    }
+
     public function testAFailedOsmImportAndOldWeatherRowsAndAMissingCleanup(): void
     {
         file_put_contents($this->root . '/storage/osm-import-status.json', json_encode(['tool' => 'campsite', 'country' => 'FR',

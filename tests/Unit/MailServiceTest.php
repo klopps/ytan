@@ -98,6 +98,7 @@ final class MailServiceTest extends TestCase
             'account_delete' => ['username' => 'u'], 'account_deleted' => ['username' => 'u'],
             'tour_route_changed' => ['tour' => 't', 'route' => 'r'], 'tour_route_deleted' => ['tour' => 't', 'route' => 'r'],
             'route_unpublished' => ['route' => 'r'],
+            'status_ok' => ['host' => 'h', 'errors' => 0, 'warnings' => 0], 'status_problems' => ['host' => 'h', 'errors' => 1, 'warnings' => 2],
         ];
         foreach (['de', 'en'] as $locale) {
             foreach ($kinds as $kind => $vars) {
@@ -107,6 +108,21 @@ final class MailServiceTest extends TestCase
                 $this->assertStringNotContainsString('{', $mail['subject'] . $mail['text'], "$locale/$kind");
             }
         }
+    }
+
+    public function testTheStatusMailTellsTheStateInItsSubjectAndListsTheProblems(): void
+    {
+        $items = [['severity' => 'error', 'text' => 'Wind: <b>boom</b>'], ['severity' => 'info', 'text' => 'Radar pausiert']];
+        $mail = $this->service()->compose('status_problems', 'de', 'Paul', ['host' => 'ytan.example', 'errors' => 1, 'warnings' => 0], 'https://ytan.example/admin', $items);
+
+        $this->assertSame('YTAN-Status ytan.example: PROBLEME – Fehler: 1, Warnungen: 0', $mail['subject']);
+        $this->assertStringContainsString("- Fehler: Wind: <b>boom</b>\n", $mail['text']);
+        $this->assertStringContainsString('- Hinweis: Radar pausiert', $mail['text']);
+        $this->assertStringContainsString('Wind: &lt;b&gt;boom&lt;/b&gt;', $mail['html']);
+        $this->assertStringContainsString('href="https://ytan.example/admin"', $mail['html']);
+
+        $ok = $this->service()->compose('status_ok', 'en', 'Paul', ['host' => 'ytan.example', 'errors' => 0, 'warnings' => 0], 'https://ytan.example/admin');
+        $this->assertSame('YTAN status ytan.example: everything is fine', $ok['subject']);
     }
 
     public function testLogoIsEmbeddedAndHtmlHasPlainTextAlternative(): void

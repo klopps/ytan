@@ -6,6 +6,7 @@ namespace Ytan\Service;
 
 use PDO;
 use Ytan\Domain\Settings\SettingsRepository;
+use Ytan\Service\Log\LogFileService;
 use Ytan\Service\Overpass\OsmImportJob;
 use Ytan\Service\Water\WaterIndexAge;
 
@@ -13,8 +14,9 @@ use Ytan\Service\Water\WaterIndexAge;
  * Problems for the /admin dashboard's "Probleme" card (AdminHealthController,
  * GET /api/v1/admin/health): failed or no longer running scheduled jobs,
  * stale rain radar / wind data, a YTAN worker that stopped reporting, a
- * failed OSM import, cleanup cron jobs that obviously never run, and errors
- * in the web server's / PHP's error log during the last 24 hours.
+ * failed OSM import, cleanup cron jobs that obviously never run, mails that
+ * could not be sent, and errors in the web server's / PHP's error log during
+ * the last 24 hours. The daily status mail (StatusMailService) lists the same.
  *
  * Everything comes from what the jobs already write (storage/{radar,wind}/
  * status.json + manifest.json, storage/workers/{id}/worker-status.json, the OSM import's
@@ -58,6 +60,23 @@ final class AdminHealthService
     ) {
     }
 
+    /**
+     * The service with the error logs of this host, the same for the dashboard
+     * and the CLI (bin/status-mail.php). storage/logs/error.log is named
+     * explicitly: on prod PHP's error_log is set by public/.user.ini, which the
+     * CLI does not read - the status mail would miss the PHP errors.
+     */
+    public static function fromEnv(string $rootDir, SettingsRepository $settings, PDO $db): self
+    {
+        $files = self::errorLogFiles((string) ini_get('error_log'), LogFileService::parseExtraFiles((string) ($_ENV['ADMIN_LOG_FILES'] ?? '')));
+        $own = $rootDir . '/storage/logs/error.log';
+        if (is_file($own) && !in_array(realpath($own), array_map('realpath', $files), true)) {
+            $files[] = $own;
+        }
+
+        return new self($rootDir, $settings, $db, $files);
+    }
+
     /** @return list<array{severity: string, code: string, vars: array<string, mixed>, page: ?string}> */
     public function issues(?int $now = null): array
     {
@@ -74,6 +93,8 @@ final class AdminHealthService
         $this->checkWeather($now, $issues);
         $this->checkWaterIndex($storage, $now, $issues);
         $this->checkCleanup($storage, $now, $issues);
+        $this->checkMail($storage, $now, $issues);
+        $this->checkStatusMail($now, $issues);
         $this->checkErrorLogs($now, $issues);
 
         $order = ['error' => 0, 'warning' => 1, 'info' => 2];
@@ -315,6 +336,40 @@ final class AdminHealthService
             if ($now - $start > self::CLEANUP_SILENT_SECONDS) {
                 self::add($issues, 'warning', 'cleanup.silent', ['script' => $script, 'since' => self::iso($start)], 'logs');
             }
+        }
+    }
+
+    /** Mails that could not be sent in the last 24 hours (storage/logs/mail.log, written by MailService only then). */
+    private function checkMail(string $storage, int $now, array &$issues): void
+    {
+        $count = 0;
+        $last = null;
+        foreach (@file($storage . '/logs/mail.log', FILE_IGNORE_NEW_LINES) ?: [] as $line) {
+            if (preg_match('/^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) ERROR (.*)$/', $line, $m) !== 1) {
+                continue;
+            }
+            $time = self::time($m[1]);
+            if ($time !== null && $now - $time <= self::ERROR_LOG_WINDOW_SECONDS) {
+                $count++;
+                $last = [$time, $m[2]];
+            }
+        }
+        if ($last !== null) {
+            self::add($issues, 'error', 'mail.failed', ['count' => $count, 'time' => self::iso($last[0]),
+                'message' => mb_strimwidth($last[1], 0, 240, '…', 'UTF-8')], 'logs');
+        }
+    }
+
+    /** The daily status mail itself did not go out although somebody is to get it. */
+    private function checkStatusMail(int $now, array &$issues): void
+    {
+        $since = StatusMailService::overdueSince($this->settings->statusMailState(), $now);
+        if ($since === null) {
+            return;
+        }
+        $recipients = (int) $this->db->query("SELECT COUNT(*) FROM user WHERE is_admin = 1 AND status_mail = 1 AND email <> ''")->fetchColumn();
+        if ($recipients > 0) {
+            self::add($issues, 'error', 'statusmail.overdue', ['since' => self::iso($since)], 'logs');
         }
     }
 

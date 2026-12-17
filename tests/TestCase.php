@@ -90,11 +90,12 @@ abstract class TestCase extends BaseTestCase
             'export_routes_own' => 0,
             'export_routes_public' => 0,
             'ai_use' => 0,
+            'status_mail' => 0,
         ], $overrides);
 
         $stmt = $this->pdo->prepare(
-            'INSERT INTO user (username, email, firstname, lastname, is_admin, tour_create, tour_publish, tour_manage, tour_copy, route_view_recording, export_routes_own, export_routes_public, ai_use, password)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)'
+            'INSERT INTO user (username, email, firstname, lastname, is_admin, tour_create, tour_publish, tour_manage, tour_copy, route_view_recording, export_routes_own, export_routes_public, ai_use, status_mail, password)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)'
         );
         $stmt->execute([
             $data['username'],
@@ -110,6 +111,7 @@ abstract class TestCase extends BaseTestCase
             $data['export_routes_own'],
             $data['export_routes_public'],
             $data['ai_use'],
+            $data['status_mail'],
         ]);
 
         return (int) $this->pdo->lastInsertId();
